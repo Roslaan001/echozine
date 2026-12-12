@@ -1,39 +1,58 @@
-# EchoZine: Lagos Place Stories
+# EchoZine
 
-EchoZine helps Lagos residents turn a remembered place or route into a short, scene-by-scene story made from their own words, photos, and recorded narration. Readers can leave a voice reaction attached to a particular scene.
+**Turn a moment into a voice-led story that travels in one link.**
 
-**Competition category:** Personal Expression (`#personal-expression`)
+EchoZine is a web studio for independent visual storytellers. It helps a creator shape a memory from their own words, photos, and voice into a short, scene-by-scene zine. Readers can move through the scenes, hear the creator’s narration, and pin a response to a specific moment.
 
-## The problem
+## Why EchoZine
 
-A phone photo can show a bus stop or waterfront, but it rarely preserves the sounds, small details, and personal context that make a place memorable. Voice notes can hold those details, but they are hard to browse alongside the specific place and moment they describe. EchoZine explores a simple format for keeping the image, narration, and place together.
+Photos preserve how a moment looked; voice preserves its texture and context. Those pieces often sit in separate apps, while turning them into a short film takes time and editing skills. EchoZine offers a lighter format for people who want to tell a personal story without making a video.
 
-The first audience is a Lagos resident who wants to preserve a familiar route or neighborhood memory and share it with friends who recognize the place. The Lagos dawn story in this prototype is an illustrative sample, not a real interview or a claim about every resident's experience.
+The studio creates a scene outline from the creator’s text, then layers in optional images, ambient sound, narration, and spatial voice pins. A share link contains a compressed version of the story in its URL fragment. The browser opens that story locally; the app does not upload story text, photos, or audio to a story database. Anyone with the link can read and forward it. Adding a pin changes the local story; create a refreshed link to pass along that version.
 
-## Live preview
+## Try it
 
-[Open EchoZine on AWS Amplify](https://preview-sn6u--echozine-proto.amplify.app).
+- **Live app:** [echozine-proto on AWS Amplify](https://preview-sn6u--echozine-proto.amplify.app)
+- **Source:** [github.com/Roslaan001/echozine](https://github.com/Roslaan001/echozine)
+- **Category:** Personal Expression (`#personal-expression`)
 
-## What works in this prototype
+The sample stories are illustrative product demos, not recorded interviews. Use stories, photos, and voice recordings you have permission to share.
 
-- Browse the Lagos sample story and a secondary Kyoto sample, with scene navigation and ambient audio.
-- Add up to six local photos, type story text, record narration in the browser, and create a scene-based preview.
-- Record a short voice reaction and pin it to a scene in the current browser session.
-- Preview locally selected photos and audio without uploading them.
+## Features
 
-Generated stories and reactions are temporary browser previews. The app does not yet persist, publish, or share user-created stories between visitors. This version does not call Amazon Transcribe, Amazon Bedrock, S3, or a database. The AWS Amplify hosting URL serves the static web app; no AWS AI processing is claimed.
+- Read scene-based stories with chapter navigation, narration, and generated ambient sound.
+- Compose a story from text, up to six optimized photos, and an optional short voice recording.
+- Add a text or voice pin at a position on a scene.
+- Create a compressed, shareable URL. The browser includes the story data in the URL fragment, which is not sent as part of the page request.
+- Use the reader and studio on desktop or mobile.
+
+Large media can make a story link too long to share. EchoZine caps the encoded link and explains when to reduce media or narration. The tradeoff is deliberate: there is no account, server database, or story-storage bill in this version.
+
+## Built with
+
+- HTML, CSS, and JavaScript, bundled with Vite.
+- AWS Amplify Gen 3 hosting for the live web app.
+- Browser media APIs for image compression, microphone recording, and audio playback.
+- Browser gzip streams for portable story links.
+
+The app’s hosting configuration was created and deployed with the AWS Agent Toolkit Amplify skill installed in the local toolkit. The skill was used to guide the Amplify Gen 3 project configuration and preview deployment.
 
 ## Run locally
 
-Open `public/index.html` in a browser, or serve the `public` directory over localhost. The prototype has no package install or build step. Microphone recording requires permission and HTTPS or localhost.
+Requires Node.js 22.12 or newer.
 
-## AWS Agent Toolkit
+```sh
+npm ci
+npm run dev
+```
 
-The AWS Agent Toolkit Amplify skill (`aws-amplify`) was installed for Codex and used while preparing and deploying this app. I used the skill's Gen 3 hosting guidance and deployed the static site with `aws amplifygen3 deploy --app echozine-proto --env preview --prebuilt public`. The installation check was captured with `aws agent-toolkit list-installed-skills --agent codex --output json`; the private capture is retained outside this public repository.
+Open the localhost URL printed by Vite. Microphone recording requires browser permission and a secure context such as `localhost` or HTTPS. Build the static production site with:
 
-## Source repository
+```sh
+npm run build
+```
 
-[EchoZine on GitHub](https://github.com/Roslaan001/echozine).
+The build output is `dist/`. Amplify Gen 3 preview deployments use `amplify.jsonc`.
 
 ## License
 

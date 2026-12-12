@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EchoZine — Lagos Place Stories</title>
+  <title>EchoZine — Photo and Voice Stories</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -16,8 +16,8 @@
     </div>
     <nav class="nav-actions">
       <select id="zineSwitcher" class="zine-select" aria-label="Choose a Zine">
-        <option value="lagos" selected>Place story: Lagos Dawn (Danfo to Marina)</option>
-        <option value="kyoto">Sample story: Midnight Rain in Kyoto</option>
+        <option value="kyoto" selected>Demo story: Midnight Rain in Kyoto</option>
+        <option value="lagos">Demo story: Lagos Dawn</option>
       </select>
       <button id="btnViewReader" class="nav-btn active">Place Stories</button>
       <button id="btnViewStudio" class="nav-btn">Story Studio</button>
@@ -28,18 +28,18 @@
   <!-- COVER OVERLAY (Crystal-clear 3-second explanation) -->
   <section id="coverOverlay" class="cover-overlay">
     <div class="cover-card">
-      <div class="eyebrow">Lagos place stories · #personal-expression</div>
-      <h1>Give a place its own living story.</h1>
+      <div class="eyebrow">EchoZine · #personal-expression</div>
+      <h1>Turn photos and voice notes into stories people can step inside.</h1>
       <p class="cover-sub">
-        Create a browser preview of a Lagos place or route memory, then try a voice reply pinned to one scene.
+        Shape the moments in your camera roll into a sound-rich, scene-by-scene web zine. Tell it in your own voice; let readers respond to a specific moment.
       </p>
       <div class="how-strip">
-        <div><strong>1. Choose</strong><span>A place or route</span></div>
-        <div><strong>2. Tell it</strong><span>Photos, text &amp; narration</span></div>
-        <div><strong>3. Reply</strong><span>Try a voice note on one scene</span></div>
+        <div><strong>1. Choose</strong><span>A moment worth keeping</span></div>
+        <div><strong>2. Compose</strong><span>Photos, words &amp; voice</span></div>
+        <div><strong>3. Share</strong><span>Responses tied to a scene</span></div>
       </div>
       <div class="cover-buttons">
-        <button id="btnEnterSound" class="primary-btn">▶ Hear “Lagos Dawn: From Danfo to Marina”</button>
+        <button id="btnEnterSound" class="primary-btn">▶ Enter the sample story</button>
         <button id="btnEnterSilent" class="ghost-btn">Browse Silently</button>
       </div>
     </div>
@@ -89,16 +89,16 @@
     <section class="story-column" id="storyColumn">
       <div class="story-header">
         <span class="eyebrow" id="storySlug">EchoZine sample story</span>
-        <h2 id="storyTitle">Lagos Dawn: From Danfo to Marina</h2>
-        <p class="byline" id="storyByline">Illustrative sample · a dawn journey across Lagos</p><audio id="storyNarration" class="story-narration" controls hidden aria-label="Creator narration"></audio>
+        <h2 id="storyTitle">Midnight Rain in Kyoto</h2>
+        <p class="byline" id="storyByline">Illustrative demo story · not a recorded interview</p><audio id="storyNarration" class="story-narration" controls hidden aria-label="Creator narration"></audio>
       </div>
 
       <div id="beatsContainer" class="beats-container"></div>
 
       <footer class="story-footer">
-        <h3>Make a story from a place you know</h3>
-        <p>Choose a place or route, add photos and narration, then preview it and try a scene-pinned voice reply in this browser.</p>
-        <button id="btnJumpStudio" class="primary-btn">Create a place story →</button>
+        <h3>Make a story from a moment you know</h3>
+        <p>Build a scene-by-scene preview from your own words, photos and narration. Try a voice reply attached to one moment.</p>
+        <button id="btnJumpStudio" class="primary-btn">Open the story studio →</button>
       </footer>
     </section>
   </main>
@@ -108,20 +108,20 @@
     <div class="studio-shell">
       <div class="studio-header">
         <div>
-          <span class="eyebrow">Lagos Place Stories</span>
-          <h2>Create a place story</h2>
-          <p>Anchor a memory to a place or route, then build a short photo-and-voice story. This preview stays in your browser session.</p>
+          <span class="eyebrow">EchoZine Studio</span>
+          <h2>Compose a voice-led story</h2>
+          <p>Build a short, sound-rich story from the images and moments you want to remember. Your draft stays in this browser session.</p>
         </div>
-        <button id="btnLoadSamplePack" class="ghost-btn">✨ Load Lagos Sample</button>
+        <button id="btnLoadSamplePack" class="ghost-btn">✨ Load demo story</button>
       </div>
 
       <div class="studio-grid">
         <div class="studio-panel">
           <h3>1. Name the memory</h3>
           <label class="field-label" for="studioTitle">Story title</label>
-          <input id="studioTitle" class="text-input" type="text" placeholder="e.g., The first ferry to Marina" value="The first ferry to Marina" />
-          <label class="field-label" for="studioPlace">Place or route</label>
-          <input id="studioPlace" class="text-input" type="text" placeholder="e.g., Oshodi to Marina, Lagos" value="Oshodi to Marina, Lagos" maxlength="120" />
+          <input id="studioTitle" class="text-input" type="text" placeholder="e.g., The last train before sunrise" value="A moment worth keeping" />
+          <label class="field-label" for="studioPlace">Place or context</label>
+          <input id="studioPlace" class="text-input" type="text" placeholder="e.g., A night train in Kyoto" value="" maxlength="120" />
 
           <label class="field-label">Ambient Soundscape</label>
           <div class="mood-pills" id="moodPills">
@@ -130,15 +130,15 @@
             <button class="pill" data-mood="night">🌙 Night Drone</button>
           </div>
 
-          <h3>2. Photos (Optional Local Upload)</h3>
+          <h3>2. Add your images</h3>
           <label class="dropzone" for="photoUpload">
             <input id="photoUpload" type="file" accept="image/*" multiple hidden />
             <span id="photoUploadLabel">Click to add up to 6 photos</span>
           </label>
           <div id="photoPreviewStrip" class="preview-strip"></div>
 
-          <h3>3. Story text or narration</h3>
-          <textarea id="studioTranscript" class="text-area" rows="4">Illustrative sample, not a recorded interview: Before sunrise, the trip from Oshodi toward Marina begins in the cool dark. Conductors call out stops as the bus fills, and the city changes from quiet streets to its morning rush.</textarea>
+          <h3>3. Tell the story</h3>
+          <textarea id="studioTranscript" class="text-area" rows="4">The last train pulls away as rain turns the platform lights into long reflections. I hear the doors close, the track hum, and the city settle into the dark.</textarea>
 
           <div class="studio-actions">
             <button id="btnRecordStudio" class="ghost-btn">🎙️ Record narration</button>
@@ -147,12 +147,12 @@
         </div>
 
         <div class="studio-panel pipeline-panel">
-          <h3>What happens in this prototype</h3>
+          <h3>From draft to shareable story</h3>
           <ol id="pipelineSteps" class="pipeline-steps">
-            <li data-step="0"><span class="step-dot"></span><div><strong>Local photo preview</strong><p>Selected images are previewed in this browser tab</p></div></li>
-            <li data-step="1"><span class="step-dot"></span><div><strong>Your story text</strong><p>Sentences become the preview’s story beats</p></div></li>
-            <li data-step="2"><span class="step-dot"></span><div><strong>Local scene arrangement</strong><p>Photos and ambient mood are arranged in the reader</p></div></li>
-            <li data-step="3"><span class="step-dot"></span><div><strong>Reader preview</strong><p>Nothing is uploaded or published by this prototype</p></div></li>
+            <li data-step="0"><span class="step-dot"></span><div><strong>Shape the scenes</strong><p>Your narration becomes a sequence readers can follow</p></div></li>
+            <li data-step="1"><span class="step-dot"></span><div><strong>Layer in sound and images</strong><p>Small, optimized media keeps a zine light to share</p></div></li>
+            <li data-step="2"><span class="step-dot"></span><div><strong>Pack a private-by-link story</strong><p>Compressed scenes travel in the URL fragment; the server never receives them</p></div></li>
+            <li data-step="3"><span class="step-dot"></span><div><strong>Pass it along</strong><p>Readers can add scene pins and refresh the link to share their version</p></div></li>
           </ol>
 
           <div id="pipelineResult" class="pipeline-result hidden">
@@ -160,6 +160,22 @@
             <p id="resultSummary"></p>
             <button id="btnOpenGenerated" class="primary-btn">Open Your Generated Zine →</button>
           </div>
+
+          <section class="publish-card" aria-labelledby="publishHeading">
+            <span class="eyebrow">Share by link</span>
+            <h3 id="publishHeading">Carry the story with you</h3>
+            <p>EchoZine compresses your scenes, photos, narration, and voice pins into a link. Your media stays in the link instead of being uploaded to a story database. Anyone with the link can open or forward it.</p>
+            <button id="publishStory" class="primary-btn publish-submit" type="button">Create / refresh story link</button>
+            <p id="publishStatus" class="publish-status" aria-live="polite">Your draft stays in this browser until you create a link.</p>
+            <div id="storyLinkPanel" class="story-link-panel hidden">
+              <label class="field-label" for="storyLink">Story link</label>
+              <div class="story-link-row">
+                <input id="storyLink" class="text-input" type="url" readonly />
+                <button id="copyStoryLink" class="ghost-btn" type="button">Copy link</button>
+              </div>
+              <p class="publish-status">A link carries the story data. Keep it short enough to share; very large photo or audio stories may exceed link limits.</p>
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -183,6 +199,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

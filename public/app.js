@@ -1,4 +1,6 @@
-// EchoZine local prototype — switchable stories, narration, and spatial voice pins
+import { initStorySharing } from './sharing.js';
+
+// EchoZine — photo and voice stories
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "\'": "&#39;" })[char]);
@@ -27,10 +29,11 @@ function makeSvgScene(c1, c2, c3, accent, motif) {
 
 const ZINE_LIBRARY = {
   kyoto: {
+    id: "9e1cf6ea-7d6d-4c8d-9a7d-63034c4d3e44",
     slug: "/zine/midnight-rain-kyoto",
     place: "Pontocho Alley, Kyoto",
     title: "Midnight Rain in Kyoto",
-    byline: "By Maya Lin · Ambient sound + reader voice pins",
+    byline: "Illustrative demo story · not a recorded interview",
     beats: [
       {
         id: "k1", chapter: "Beat 1 / 4", time: "00:00 – 00:14", title: "Lanterns on Wet Cobblestone",
@@ -122,7 +125,7 @@ const ZINE_LIBRARY = {
   }
 };
 
-let currentZine = JSON.parse(JSON.stringify(ZINE_LIBRARY.lagos));
+let currentZine = JSON.parse(JSON.stringify(ZINE_LIBRARY.kyoto));
 let activeBeatIdx = 0;
 let soundEnabled = false;
 let isPlaying = false;
@@ -130,13 +133,44 @@ let audioCtx = null;
 let ambientGain = null;
 let ambientNodes = [];
 let recordedPinUrl = null;
+let recordedPinData = null;
 let mediaRecorder = null;
 let studioPhotos = [];
+let studioImageData = [];
 let studioRecordingUrl = null;
+let studioRecordingData = null;
 let studioMediaRecorder = null;
 let studioRecordingStream = null;
+let studioStopTimer = null;
 let selectedMood = "rain";
 let pendingPinCoords = { x: 50, y: 45 };
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read recorded audio.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function compactImage(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  let quality = 0.62;
+  let dataUrl = canvas.toDataURL('image/jpeg', quality);
+  while (dataUrl.length > 110000 && quality > 0.38) {
+    quality -= 0.06;
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  if (dataUrl.length > 140000) throw new Error('Choose a smaller image for this story.');
+  return dataUrl;
+}
 
 function initAudio() {
   if (!audioCtx) {
@@ -192,7 +226,7 @@ function stopAmbient() {
 }
 
 function renderZine() {
-  document.getElementById("storySlug").textContent = currentZine.place ? `Place story · ${currentZine.place}` : "EchoZine local preview";
+  document.getElementById("storySlug").textContent = currentZine.place || "EchoZine story";
   document.getElementById("storyTitle").textContent = currentZine.title;
   document.getElementById("storyByline").textContent = currentZine.byline || "Created in EchoZine Studio";
   const narration = document.getElementById("storyNarration");
@@ -338,6 +372,7 @@ function toggleSound(forceState) {
 function openPinModal(x, y) {
   pendingPinCoords = { x, y };
   recordedPinUrl = null;
+  recordedPinData = null;
   document.getElementById("recStatus").textContent = "Ready (or save without mic)";
   document.getElementById("pinTargetBeat").textContent = currentZine.beats[activeBeatIdx].chapter;
   document.getElementById("pinCoordsText").textContent = `${Math.round(x)}%, ${Math.round(y)}%`;
@@ -359,12 +394,17 @@ document.getElementById("btnRecPin").addEventListener("click", async () => {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [];
-    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
     mediaRecorder.ondataavailable = e => chunks.push(e.data);
-    mediaRecorder.onstop = () => {
+    mediaRecorder.onstop = async () => {
       const blob = new Blob(chunks, { type: "audio/webm" });
       recordedPinUrl = URL.createObjectURL(blob);
-      status.textContent = "✓ 5s voice clip recorded!";
+      try {
+        recordedPinData = await blobToDataUrl(blob);
+        status.textContent = "✓ 5s voice clip ready";
+      } catch {
+        status.textContent = "Clip recorded for this session only";
+      }
       stream.getTracks().forEach(t => t.stop());
     };
     mediaRecorder.start();
@@ -375,16 +415,30 @@ document.getElementById("btnRecPin").addEventListener("click", async () => {
   }
 });
 
-document.getElementById("btnSavePin").addEventListener("click", () => {
+document.getElementById("btnSavePin").addEventListener("click", async () => {
   const author = document.getElementById("pinAuthor").value.trim() || "Guest";
   const note = document.getElementById("pinNoteText").value.trim() || "Loved this beat!";
-  currentZine.beats[activeBeatIdx].pins.push({
+  const pin = {
     id: `pin-${Date.now()}`,
     author, note,
     x: pendingPinCoords.x,
     y: pendingPinCoords.y,
-    audioUrl: recordedPinUrl
-  });
+    audioUrl: recordedPinUrl,
+    audioData: recordedPinData
+  };
+  if (currentZine.id && window.EchoZineSaveReply) {
+    const saved = await window.EchoZineSaveReply({
+      author, note, x: pin.x, y: pin.y, sceneIndex: activeBeatIdx, audioData: recordedPinData,
+    });
+    if (!saved.ok) {
+      document.getElementById("pinModal").classList.add("hidden");
+      switchView("studio");
+      if (window.EchoZineShowMessage) window.EchoZineShowMessage(saved.message, 'error');
+      return;
+    }
+    pin.id = saved.id;
+  }
+  currentZine.beats[activeBeatIdx].pins.push(pin);
   renderPins(currentZine.beats[activeBeatIdx]);
   document.getElementById("pinModal").classList.add("hidden");
 });
@@ -429,49 +483,76 @@ document.querySelectorAll("#moodPills .pill").forEach(pill => {
   });
 });
 
-document.getElementById("photoUpload").addEventListener("change", (e) => {
+document.getElementById("photoUpload").addEventListener("change", async (e) => {
   studioPhotos = [];
+  studioImageData = [];
   const strip = document.getElementById("photoPreviewStrip");
   strip.innerHTML = "";
-  Array.from(e.target.files).slice(0, 6).forEach(file => {
-    const url = URL.createObjectURL(file);
-    studioPhotos.push(`url("${url}")`);
-    const img = document.createElement("img");
-    img.src = url;
-    strip.appendChild(img);
-  });
+  const files = Array.from(e.target.files).slice(0, 6);
+  for (const file of files) {
+    try {
+      const dataUrl = await compactImage(file);
+      studioImageData.push(dataUrl);
+      studioPhotos.push(`url("${dataUrl}")`);
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.alt = "Selected story image preview";
+      strip.appendChild(img);
+    } catch (error) {
+      document.getElementById("photoUploadLabel").textContent = error.message;
+    }
+  }
   document.getElementById("photoUploadLabel").textContent = `${studioPhotos.length} photo(s) ready`;
 });
 
 document.getElementById("btnLoadSamplePack").addEventListener("click", () => {
-  document.getElementById("studioTitle").value = "The first ferry to Marina";
-  document.getElementById("studioPlace").value = "Oshodi to Marina, Lagos";
+  document.getElementById("studioTitle").value = "Midnight Rain in Kyoto";
+  document.getElementById("studioPlace").value = "A fictional Kyoto night";
   document.getElementById("studioTranscript").value =
-    "This is an illustrative sample, not a recorded interview. It follows a dawn trip from Oshodi toward Marina: the bus fills, conductors call their stops, and the city shifts from night into its morning rush.";
-  document.getElementById("photoUploadLabel").textContent = "Sample story ready; add your own photos";
+    "Illustrative demo story, not a recorded interview: Rain turns the platform lights into long reflections. The last train pulls away, the track hum fades, and the city settles into the dark.";
+  studioPhotos = [];
+  studioImageData = [];
+  document.getElementById("photoPreviewStrip").innerHTML = "";
+  document.getElementById("photoUploadLabel").textContent = "Demo story loaded; add your own photos";
 });
 
 document.getElementById("btnRecordStudio").addEventListener("click", async () => {
   const button = document.getElementById("btnRecordStudio");
-  if (studioMediaRecorder?.state === "recording") { studioMediaRecorder.stop(); return; }
+  if (studioMediaRecorder?.state === "recording") { clearTimeout(studioStopTimer); studioMediaRecorder.stop(); return; }
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
     button.textContent = "Mic recording unavailable";
     return;
   }
   try {
+    studioRecordingData = null;
     studioRecordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [];
-    studioMediaRecorder = new MediaRecorder(studioRecordingStream);
+    studioMediaRecorder = new MediaRecorder(studioRecordingStream, { audioBitsPerSecond: 48000 });
     studioMediaRecorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    studioMediaRecorder.onstop = () => {
+    studioMediaRecorder.onstop = async () => {
       if (studioRecordingUrl) URL.revokeObjectURL(studioRecordingUrl);
-      studioRecordingUrl = URL.createObjectURL(new Blob(chunks, { type: studioMediaRecorder.mimeType || "audio/webm" }));
+      const blob = new Blob(chunks, { type: studioMediaRecorder.mimeType || "audio/webm" });
+      studioRecordingUrl = URL.createObjectURL(blob);
+      try {
+        studioRecordingData = await blobToDataUrl(blob);
+        if (studioRecordingData.length > 360000) {
+          studioRecordingData = null;
+          button.textContent = "Narration too long to publish · record a shorter clip";
+        } else {
+          button.textContent = "✓ Narration recorded · record again";
+        }
+      } catch {
+        studioRecordingData = null;
+        button.textContent = "Narration ready for this session";
+      }
       studioRecordingStream?.getTracks().forEach(track => track.stop());
       studioRecordingStream = null;
-      button.textContent = "✓ Narration recorded · record again";
     };
     studioMediaRecorder.start();
     button.textContent = "■ Stop narration";
+    studioStopTimer = setTimeout(() => {
+      if (studioMediaRecorder?.state === "recording") studioMediaRecorder.stop();
+    }, 20000);
   } catch {
     studioRecordingStream?.getTracks().forEach(track => track.stop());
     studioRecordingStream = null;
@@ -482,7 +563,6 @@ document.getElementById("btnRecordStudio").addEventListener("click", async () =>
 document.getElementById("btnGenerateZine").addEventListener("click", () => {
   const transcript = document.getElementById("studioTranscript").value.trim();
   const place = document.getElementById("studioPlace").value.trim();
-  if (!place) { document.getElementById("studioPlace").focus(); return; }
   if (!transcript) { document.getElementById("studioTranscript").focus(); return; }
   const steps = document.querySelectorAll("#pipelineSteps li");
   const resultBox = document.getElementById("pipelineResult");
@@ -509,11 +589,13 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
     ];
 
     currentZine = {
+      id: crypto.randomUUID(),
       slug: `/zine/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       title,
       place,
       byline: "Created in EchoZine Studio · local browser preview",
       narrationUrl: studioRecordingUrl,
+      narrationData: studioRecordingData,
       beats: sentences.map((s, idx) => ({
         id: `gen-${idx}`,
         chapter: `Beat ${idx + 1} / ${sentences.length}`,
@@ -524,12 +606,13 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
         quote: s,
         body: "A local preview beat arranged from the story text you provided.",
         bg: studioPhotos[idx] || palettes[idx % palettes.length],
+        imageData: studioImageData[idx] || null,
         pins: []
       }))
     };
 
     document.getElementById("resultSummary").textContent =
-      `Created a local preview with ${currentZine.beats.length} story beats for "${title}". No AWS services were called and no live URL was created.`;
+      `Created a ${currentZine.beats.length}-scene preview for "${title}". Create a share link for this scene-by-scene story.`;
     resultBox.classList.remove("hidden");
   }, steps.length * 550 + 350);
 });
@@ -551,3 +634,11 @@ window.addEventListener("scroll", () => {
 });
 
 renderZine();
+initStorySharing({
+  getStory: () => currentZine,
+  setStory: story => {
+    currentZine = story;
+    renderZine();
+    document.getElementById("coverOverlay").classList.add("hidden");
+  },
+});

@@ -284,3 +284,27 @@ body {
 .story-narration { display: block; width: min(100%, 420px); margin-top: 12px; accent-color: var(--accent); }
 
 .story-narration[hidden] { display: none; }
+
+.publish-card {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.08), rgba(19, 23, 34, 0.94) 42%);
+}
+.publish-card h3 { margin: 4px 0 6px; }
+.publish-card > p:not(.publish-status) { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; }
+.publish-card .field-label { margin-top: 12px; }
+.auth-form, .signed-in-panel { display: grid; gap: 4px; }
+.publish-status { min-height: 1.45em; margin: 8px 0; color: var(--muted); font-size: 0.85rem; }
+.publish-status[data-tone="error"] { color: #fca5a5; }
+.publish-status[data-tone="success"] { color: #86efac; }
+.publish-submit { width: 100%; margin-top: 12px; }
+.story-link-panel { margin-top: 14px; }
+.story-link-row { display: flex; gap: 8px; align-items: center; }
+.story-link-row .text-input { min-width: 0; flex: 1; }
+
+@media (max-width: 620px) {
+  .publish-card { padding: 16px; }
+  .story-link-row { align-items: stretch; flex-direction: column; }
+}
