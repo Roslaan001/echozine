@@ -1,0 +1,7 @@
+{
+  "name": "echozine-proto",
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

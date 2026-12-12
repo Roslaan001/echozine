@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EchoZine — Lagos Place Stories</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Floating Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>EchoZine</span>
+      <span class="badge">#personal-expression</span>
+    </div>
+    <nav class="nav-actions">
+      <select id="zineSwitcher" class="zine-select" aria-label="Choose a Zine">
+        <option value="lagos" selected>Place story: Lagos Dawn (Danfo to Marina)</option>
+        <option value="kyoto">Sample story: Midnight Rain in Kyoto</option>
+      </select>
+      <button id="btnViewReader" class="nav-btn active">Place Stories</button>
+      <button id="btnViewStudio" class="nav-btn">Story Studio</button>
+      <button id="btnSoundToggle" class="icon-btn" title="Toggle Ambient Sound">🔇 Sound Off</button>
+    </nav>
+  </header>
+
+  <!-- COVER OVERLAY (Crystal-clear 3-second explanation) -->
+  <section id="coverOverlay" class="cover-overlay">
+    <div class="cover-card">
+      <div class="eyebrow">Lagos place stories · #personal-expression</div>
+      <h1>Give a place its own living story.</h1>
+      <p class="cover-sub">
+        Create a browser preview of a Lagos place or route memory, then try a voice reply pinned to one scene.
+      </p>
+      <div class="how-strip">
+        <div><strong>1. Choose</strong><span>A place or route</span></div>
+        <div><strong>2. Tell it</strong><span>Photos, text &amp; narration</span></div>
+        <div><strong>3. Reply</strong><span>Try a voice note on one scene</span></div>
+      </div>
+      <div class="cover-buttons">
+        <button id="btnEnterSound" class="primary-btn">▶ Hear “Lagos Dawn: From Danfo to Marina”</button>
+        <button id="btnEnterSilent" class="ghost-btn">Browse Silently</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- READER VIEW -->
+  <main id="readerView" class="reader-view">
+    <!-- Left Sticky Visual Stage -->
+    <aside class="visual-stage">
+      <div id="sceneBackdrop" class="scene-backdrop">
+        <div id="sceneArt" class="scene-art"></div>
+        <div class="scene-vignette"></div>
+
+        <!-- Pinned Spatial Voice Reactions Layer (Click anywhere to pin!) -->
+        <div id="pinsLayer" class="pins-layer" title="Click anywhere on the scene to pin a voice note"></div>
+
+        <!-- Scene HUD -->
+        <div class="scene-hud">
+          <div class="hud-left">
+            <span id="hudChapter" class="hud-chip">Beat 1 / 4</span>
+            <span id="hudAmbient" class="hud-chip subtle">Ambient: Soft Rain</span>
+            <span class="hud-chip hint">Click anywhere on photo to pin</span>
+          </div>
+          <button id="btnAddPin" class="pin-cta">+ Pin Voice Note</button>
+        </div>
+
+        <!-- Beat Progress Rail -->
+        <div id="progressRail" class="progress-rail"></div>
+
+        <!-- Synced Caption Bar -->
+        <div class="caption-bar">
+          <div class="caption-controls">
+            <button id="btnPlayPause" class="play-mini">▶ Auto-Play</button>
+            <span id="pinCountBadge" class="pin-count">1 voice pin on this beat</span>
+            <div class="waveform" id="waveform">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <p id="liveCaption" class="live-caption">
+            Scroll through the chapters or press Auto-Play to hear synced narration and ambient crossfades.
+          </p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Scrolling Story Beats -->
+    <section class="story-column" id="storyColumn">
+      <div class="story-header">
+        <span class="eyebrow" id="storySlug">EchoZine sample story</span>
+        <h2 id="storyTitle">Lagos Dawn: From Danfo to Marina</h2>
+        <p class="byline" id="storyByline">Illustrative sample · a dawn journey across Lagos</p><audio id="storyNarration" class="story-narration" controls hidden aria-label="Creator narration"></audio>
+      </div>
+
+      <div id="beatsContainer" class="beats-container"></div>
+
+      <footer class="story-footer">
+        <h3>Make a story from a place you know</h3>
+        <p>Choose a place or route, add photos and narration, then preview it and try a scene-pinned voice reply in this browser.</p>
+        <button id="btnJumpStudio" class="primary-btn">Create a place story →</button>
+      </footer>
+    </section>
+  </main>
+
+  <!-- STUDIO VIEW -->
+  <section id="studioView" class="studio-view hidden">
+    <div class="studio-shell">
+      <div class="studio-header">
+        <div>
+          <span class="eyebrow">Lagos Place Stories</span>
+          <h2>Create a place story</h2>
+          <p>Anchor a memory to a place or route, then build a short photo-and-voice story. This preview stays in your browser session.</p>
+        </div>
+        <button id="btnLoadSamplePack" class="ghost-btn">✨ Load Lagos Sample</button>
+      </div>
+
+      <div class="studio-grid">
+        <div class="studio-panel">
+          <h3>1. Name the memory</h3>
+          <label class="field-label" for="studioTitle">Story title</label>
+          <input id="studioTitle" class="text-input" type="text" placeholder="e.g., The first ferry to Marina" value="The first ferry to Marina" />
+          <label class="field-label" for="studioPlace">Place or route</label>
+          <input id="studioPlace" class="text-input" type="text" placeholder="e.g., Oshodi to Marina, Lagos" value="Oshodi to Marina, Lagos" maxlength="120" />
+
+          <label class="field-label">Ambient Soundscape</label>
+          <div class="mood-pills" id="moodPills">
+            <button class="pill active" data-mood="rain">🌧️ Soft Rain</button>
+            <button class="pill" data-mood="cafe">☕ Warm Café</button>
+            <button class="pill" data-mood="night">🌙 Night Drone</button>
+          </div>
+
+          <h3>2. Photos (Optional Local Upload)</h3>
+          <label class="dropzone" for="photoUpload">
+            <input id="photoUpload" type="file" accept="image/*" multiple hidden />
+            <span id="photoUploadLabel">Click to add up to 6 photos</span>
+          </label>
+          <div id="photoPreviewStrip" class="preview-strip"></div>
+
+          <h3>3. Story text or narration</h3>
+          <textarea id="studioTranscript" class="text-area" rows="4">Illustrative sample, not a recorded interview: Before sunrise, the trip from Oshodi toward Marina begins in the cool dark. Conductors call out stops as the bus fills, and the city changes from quiet streets to its morning rush.</textarea>
+
+          <div class="studio-actions">
+            <button id="btnRecordStudio" class="ghost-btn">🎙️ Record narration</button>
+            <button id="btnGenerateZine" class="primary-btn">⚡ Create story preview</button>
+          </div>
+        </div>
+
+        <div class="studio-panel pipeline-panel">
+          <h3>What happens in this prototype</h3>
+          <ol id="pipelineSteps" class="pipeline-steps">
+            <li data-step="0"><span class="step-dot"></span><div><strong>Local photo preview</strong><p>Selected images are previewed in this browser tab</p></div></li>
+            <li data-step="1"><span class="step-dot"></span><div><strong>Your story text</strong><p>Sentences become the preview’s story beats</p></div></li>
+            <li data-step="2"><span class="step-dot"></span><div><strong>Local scene arrangement</strong><p>Photos and ambient mood are arranged in the reader</p></div></li>
+            <li data-step="3"><span class="step-dot"></span><div><strong>Reader preview</strong><p>Nothing is uploaded or published by this prototype</p></div></li>
+          </ol>
+
+          <div id="pipelineResult" class="pipeline-result hidden">
+            <div class="result-badge">✓ Local preview ready</div>
+            <p id="resultSummary"></p>
+            <button id="btnOpenGenerated" class="primary-btn">Open Your Generated Zine →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VOICE PIN MODAL -->
+  <div id="pinModal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Pin a Spatial Voice Note</h3>
+      <p class="modal-sub">Pinning at <strong id="pinCoordsText">50%, 50%</strong> on <strong id="pinTargetBeat">Beat 1</strong>.</p>
+      <input id="pinAuthor" class="text-input" type="text" placeholder="Your name (e.g., Alex)" value="Guest Judge" />
+      <input id="pinNoteText" class="text-input" type="text" placeholder="Short caption for your voice note" value="Love how the ambient sound shifts right here!" />
+      <div class="recorder-box">
+        <button id="btnRecPin" class="primary-btn">🎙️ Record 5s Voice Clip</button>
+        <span id="recStatus" class="rec-status">Ready (or save without mic)</span>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCancelPin" class="ghost-btn">Cancel</button>
+        <button id="btnSavePin" class="primary-btn">Drop Pin Here</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
