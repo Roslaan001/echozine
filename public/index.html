@@ -147,12 +147,12 @@
         </div>
 
         <div class="studio-panel pipeline-panel">
-          <h3>From draft to shareable story</h3>
+          <h3>From draft to shared story</h3>
           <ol id="pipelineSteps" class="pipeline-steps">
             <li data-step="0"><span class="step-dot"></span><div><strong>Shape the scenes</strong><p>Your narration becomes a sequence readers can follow</p></div></li>
             <li data-step="1"><span class="step-dot"></span><div><strong>Layer in sound and images</strong><p>Small, optimized media keeps a zine light to share</p></div></li>
-            <li data-step="2"><span class="step-dot"></span><div><strong>Pack a private-by-link story</strong><p>Compressed scenes travel in the URL fragment; the server never receives them</p></div></li>
-            <li data-step="3"><span class="step-dot"></span><div><strong>Pass it along</strong><p>Readers can add scene pins and refresh the link to share their version</p></div></li>
+            <li data-step="2"><span class="step-dot"></span><div><strong>Publish with Amplify</strong><p>Stories and scene replies are saved in the Amplify backend</p></div></li>
+            <li data-step="3"><span class="step-dot"></span><div><strong>Share one link</strong><p>Readers open the story and respond to a specific scene</p></div></li>
           </ol>
 
           <div id="pipelineResult" class="pipeline-result hidden">
@@ -162,18 +162,36 @@
           </div>
 
           <section class="publish-card" aria-labelledby="publishHeading">
-            <span class="eyebrow">Share by link</span>
-            <h3 id="publishHeading">Carry the story with you</h3>
-            <p>EchoZine compresses your scenes, photos, narration, and voice pins into a link. Your media stays in the link instead of being uploaded to a story database. Anyone with the link can open or forward it.</p>
-            <button id="publishStory" class="primary-btn publish-submit" type="button">Create / refresh story link</button>
-            <p id="publishStatus" class="publish-status" aria-live="polite">Your draft stays in this browser until you create a link.</p>
+            <span class="eyebrow">Creator account</span>
+            <h3 id="publishHeading">Publish and share</h3>
+            <p>Sign in to publish a durable story link and leave replies that stay attached to a scene.</p>
+            <p id="authStatus" class="publish-status" aria-live="polite"></p>
+            <form id="authForm" class="auth-form">
+              <label class="field-label" for="authName">Display name</label>
+              <input id="authName" class="text-input hidden" type="text" maxlength="80" autocomplete="name" placeholder="How readers will see you" />
+              <label class="field-label" for="authEmail">Email</label>
+              <input id="authEmail" class="text-input" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com" />
+              <label class="field-label" for="authPassword">Password</label>
+              <input id="authPassword" class="text-input" type="password" minlength="8" maxlength="128" autocomplete="current-password" required placeholder="At least 8 characters" />
+              <div class="studio-actions">
+                <button id="authSubmit" class="primary-btn" type="submit">Sign in</button>
+                <button id="authModeToggle" class="ghost-btn" type="button">Create an account</button>
+              </div>
+            </form>
+            <div id="signedInPanel" class="signed-in-panel hidden">
+              <p id="signedInLabel" class="publish-status"></p>
+              <label class="field-label" for="authorName">Story byline</label>
+              <input id="authorName" class="text-input" type="text" maxlength="80" placeholder="Display name" />
+              <button id="signOut" class="ghost-btn" type="button">Sign out</button>
+            </div>
+            <button id="publishStory" class="primary-btn publish-submit" type="button">Publish this story</button>
+            <p id="publishStatus" class="publish-status" aria-live="polite"></p>
             <div id="storyLinkPanel" class="story-link-panel hidden">
-              <label class="field-label" for="storyLink">Story link</label>
+              <label class="field-label" for="storyLink">Your share link</label>
               <div class="story-link-row">
                 <input id="storyLink" class="text-input" type="url" readonly />
                 <button id="copyStoryLink" class="ghost-btn" type="button">Copy link</button>
               </div>
-              <p class="publish-status">A link carries the story data. Keep it short enough to share; very large photo or audio stories may exceed link limits.</p>
             </div>
           </section>
         </div>

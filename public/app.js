@@ -1,4 +1,4 @@
-import { initStorySharing } from './sharing.js';
+import { initPublishing } from './publishing.js';
 
 // EchoZine — photo and voice stories
 
@@ -423,8 +423,7 @@ document.getElementById("btnSavePin").addEventListener("click", async () => {
     author, note,
     x: pendingPinCoords.x,
     y: pendingPinCoords.y,
-    audioUrl: recordedPinUrl,
-    audioData: recordedPinData
+    audioUrl: recordedPinUrl
   };
   if (currentZine.id && window.EchoZineSaveReply) {
     const saved = await window.EchoZineSaveReply({
@@ -589,7 +588,6 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
     ];
 
     currentZine = {
-      id: crypto.randomUUID(),
       slug: `/zine/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       title,
       place,
@@ -612,7 +610,7 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
     };
 
     document.getElementById("resultSummary").textContent =
-      `Created a ${currentZine.beats.length}-scene preview for "${title}". Create a share link for this scene-by-scene story.`;
+      `Created a ${currentZine.beats.length}-scene preview for "${title}". Sign in to publish it with a shareable link.`;
     resultBox.classList.remove("hidden");
   }, steps.length * 550 + 350);
 });
@@ -634,11 +632,13 @@ window.addEventListener("scroll", () => {
 });
 
 renderZine();
-initStorySharing({
+initPublishing({
   getStory: () => currentZine,
   setStory: story => {
     currentZine = story;
     renderZine();
-    document.getElementById("coverOverlay").classList.add("hidden");
+    if (new URLSearchParams(window.location.search).has('story')) {
+      document.getElementById("coverOverlay").classList.add("hidden");
+    }
   },
 });

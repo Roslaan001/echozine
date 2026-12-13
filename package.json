@@ -7,6 +7,10 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build"
   },
+  "dependencies": {
+    "@aws-amplifygen3/auth-js": "latest",
+    "@aws-amplifygen3/backend-client-js": "latest"
+  },
   "devDependencies": {
     "vite": "latest"
   }
