@@ -122,7 +122,31 @@ const ZINE_LIBRARY = {
         pins: []
       }
     ]
-  }
+  },
+
+  lisbon: {
+    slug: "/zine/lisbon-blue-hour",
+    place: "Cais do Sodré, Lisbon",
+    title: "Blue Hour, Before the City Wakes",
+    byline: "Fictional sample story · an imagined moment",
+    beats: [
+      { id: "li1", chapter: "Beat 1 / 3", time: "00:00 – 00:16", title: "The River Holds the Last Light", ambient: "Night Drone", mood: "night", quote: "The Tagus kept a thin line of blue after the sky had gone dark.", body: "At the water's edge, a bicycle bell crossed the hush. One ferry moved slowly through the fading light.", bg: "linear-gradient(145deg, #10233b, #315976 55%, #091522)", pins: [] },
+      { id: "li2", chapter: "Beat 2 / 3", time: "00:16 – 00:32", title: "A Window Opens Above the Street", ambient: "Warm Café", mood: "cafe", quote: "A lamp came on behind a tiled window, then another, then another.", body: "The evening settled into small sounds: a chair across stone, a kettle, a conversation drifting down from an open balcony.", bg: "linear-gradient(145deg, #261b1b, #634039 55%, #120f16)", pins: [] },
+      { id: "li3", chapter: "Beat 3 / 3", time: "00:32 – 00:48", title: "The Walk Home", ambient: "Soft Rain", mood: "rain", quote: "I kept the voice memo because the quiet felt like part of the view.", body: "This imagined postcard holds the last light, a few city sounds, and the pause between one place and the next.", bg: "linear-gradient(145deg, #17182a, #47304a 55%, #090c18)", pins: [] }
+    ]
+  },
+  newyork: {
+    slug: "/zine/new-york-first-train",
+    place: "Lower Manhattan, New York",
+    title: "First Train, First Coffee",
+    byline: "Fictional sample story · an imagined moment",
+    beats: [
+      { id: "ny1", chapter: "Beat 1 / 3", time: "00:00 – 00:15", title: "A Platform Before Rush Hour", ambient: "Night Drone", mood: "night", quote: "Before the platform filled, every arriving train sounded like weather.", body: "A paper cup warmed one hand. Fluorescent light blurred against the tunnel as a low rumble grew closer.", bg: "linear-gradient(145deg, #101725, #364255 55%, #090d16)", pins: [] },
+      { id: "ny2", chapter: "Beat 2 / 3", time: "00:15 – 00:30", title: "Steam on the Corner", ambient: "Warm Café", mood: "cafe", quote: "The coffee cart was open; the block was still deciding to wake up.", body: "A lid clicked into place. A delivery truck passed. The first sunlight found the upper windows while the sidewalk stayed cool.", bg: "linear-gradient(145deg, #25201c, #715036 55%, #111019)", pins: [] },
+      { id: "ny3", chapter: "Beat 3 / 3", time: "00:30 – 00:45", title: "A Minute Kept for Later", ambient: "Soft Rain", mood: "rain", quote: "I recorded the quiet before the day became a list of places to be.", body: "This fictional sample is a small audio postcard: the train, the coffee cart, and a city at the edge of morning.", bg: "linear-gradient(145deg, #122333, #355465 55%, #0a111c)", pins: [] }
+    ]
+  },
+
 };
 
 let currentZine = JSON.parse(JSON.stringify(ZINE_LIBRARY.kyoto));

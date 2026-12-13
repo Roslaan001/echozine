@@ -14,7 +14,7 @@ Photos and voice memos often live in separate apps. Turning them into a story pe
 - **Source:** [github.com/Roslaan001/echozine](https://github.com/Roslaan001/echozine)
 - **Category:** Personal Expression (`#personal-expression`)
 
-The Kyoto and Lagos examples are illustrative demos, not recorded interviews or claims about real people. Use stories, images, and recordings you have permission to share.
+The Kyoto, Lagos, Lisbon, and New York examples are fictional, illustrative demos, not recorded interviews or claims about real people. Use stories, images, and recordings you have permission to share.
 
 ## How it works
 
