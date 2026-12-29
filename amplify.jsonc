@@ -1,8 +1,42 @@
 {
   "name": "echozine",
   "env": {
-    "production": {},
-    "preview": {}
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "EchoZine",
+          "emailAndPassword": {
+            "enabled": true,
+            "minPasswordLength": 9,
+            "maxPasswordLength": 128,
+            "requireEmailVerification": true
+          },
+          "user": {
+            "deleteUser": {
+              "enabled": true
+            }
+          }
+        }
+      }
+    },
+    "preview": {
+      "backend": {
+        "auth": {
+          "appName": "EchoZine",
+          "emailAndPassword": {
+            "enabled": true,
+            "minPasswordLength": 9,
+            "maxPasswordLength": 128,
+            "requireEmailVerification": true
+          },
+          "user": {
+            "deleteUser": {
+              "enabled": true
+            }
+          }
+        }
+      }
+    }
   },
   "deploy": {
     "install": "npm ci",
