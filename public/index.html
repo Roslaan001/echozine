@@ -12,17 +12,13 @@
     <div class="brand">
       <span class="brand-dot"></span>
       <span>EchoZine</span>
-      <span class="badge">#personal-expression</span>
     </div>
-    <nav class="nav-actions">
-      <select id="zineSwitcher" class="zine-select" aria-label="Choose a Zine">
-        <option value="kyoto" selected>Sample: Midnight Rain in Kyoto</option>
-        <option value="lagos">Sample: Lagos Dawn</option>
-        <option value="lisbon">Sample: Lisbon Blue Hour</option>
-        <option value="newyork">Sample: First Train, First Coffee</option>
-      </select>
+    <nav class="nav-actions" aria-label="Main navigation">
+      <button id="btnHome" class="nav-btn" type="button">Home</button>
       <button id="btnViewReader" class="nav-btn active">Place Stories</button>
       <button id="btnViewStudio" class="nav-btn">Story Studio</button>
+      <button id="btnAccount" class="nav-btn" type="button">Sign in</button>
+      <button id="btnUserSettings" class="nav-btn hidden" type="button" aria-haspopup="dialog">Settings</button>
       <button id="btnSoundToggle" class="icon-btn" title="Toggle Ambient Sound">🔇 Sound Off</button>
     </nav>
   </header>
@@ -30,25 +26,127 @@
   <!-- COVER OVERLAY (Crystal-clear 3-second explanation) -->
   <section id="coverOverlay" class="cover-overlay">
     <div class="cover-card">
-      <div class="eyebrow">EchoZine · #personal-expression</div>
+      <div class="eyebrow">EchoZine</div>
       <h1>Turn photos and voice notes into stories people can step inside.</h1>
       <p class="cover-sub">
-        Shape the moments in your camera roll into a sound-rich, scene-by-scene web zine. Tell it in your own voice; let readers respond to a specific moment.
+        Turn a memory into a short, scene-by-scene story with photos, your words, and narration. Share one link so readers can leave a text or voice reply on the moment that moved them.
       </p>
       <div class="how-strip">
-        <div><strong>1. Choose</strong><span>A moment worth keeping</span></div>
-        <div><strong>2. Compose</strong><span>Photos, words &amp; voice</span></div>
-        <div><strong>3. Share</strong><span>Responses tied to a scene</span></div>
+        <div><strong>1. Choose</strong><span>Pick photos and a moment to tell</span></div>
+        <div><strong>2. Compose</strong><span>Shape it into scenes with words and voice</span></div>
+        <div><strong>3. Share</strong><span>Readers reply on a specific scene</span></div>
       </div>
       <div class="cover-buttons">
-        <button id="btnEnterSound" class="primary-btn">▶ Enter the sample story</button>
-        <button id="btnEnterSilent" class="ghost-btn">Browse Silently</button>
+        <button id="btnCreateFirstStory" class="primary-btn" type="button">Create your first story</button>
       </div>
+      <p class="cover-account-note">Create a preview without an account. Sign in when you’re ready to save a story or reply.</p>
+      <div class="cover-buttons">
+        <button id="btnOpenAccount" class="text-link" type="button">Sign in or create an account</button>
+      </div>
+      <section id="coverAuthPanel" class="cover-auth-panel hidden" aria-labelledby="accountHeading">
+        <h2 id="accountHeading" tabindex="-1">Your EchoZine account</h2>
+        <p>Choose an option below. You can draft and preview stories without an account.</p>
+        <p id="authStatus" class="publish-status" aria-live="polite"></p>
+        <form id="authForm" class="auth-form">
+          <div class="auth-mode-switch" role="group" aria-label="Choose account action">
+            <button id="authSignInMode" class="auth-mode-btn active" type="button" aria-pressed="true">Sign in</button>
+            <button id="authCreateMode" class="auth-mode-btn" type="button" aria-pressed="false">Create account</button>
+          </div>
+          <p id="authModeHelp" class="auth-mode-help">Already have an account? Sign in to save a story or reply.</p>
+          <label id="authNameLabel" class="field-label hidden" for="authName">Display name</label>
+          <input id="authName" class="text-input hidden" type="text" maxlength="80" autocomplete="name" placeholder="How readers will see you" />
+          <label class="field-label" for="authEmail">Email</label>
+          <input id="authEmail" class="text-input" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com" />
+          <label class="field-label" for="authPassword">Password</label>
+          <input id="authPassword" class="text-input" type="password" minlength="9" maxlength="128" autocomplete="current-password" required placeholder="At least 9 characters" />
+          <div class="studio-actions">
+            <button id="authSubmit" class="primary-btn" type="submit">Sign in</button>
+          </div>
+          <button id="btnForgotPassword" class="text-link" type="button">Forgot your password?</button>
+        </form>
+        <form id="resetRequestForm" class="auth-form hidden">
+          <label class="field-label" for="resetEmail">Email for your account</label>
+          <input id="resetEmail" class="text-input" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com" />
+          <button class="primary-btn" type="submit">Send reset link</button>
+          <button id="btnBackToSignIn" class="text-link" type="button">Back to sign in</button>
+        </form>
+        <form id="resetPasswordForm" class="auth-form hidden">
+          <label class="field-label" for="resetNewPassword">New password</label>
+          <input id="resetNewPassword" class="text-input" type="password" minlength="9" maxlength="128" autocomplete="new-password" required placeholder="At least 9 characters" />
+          <label class="field-label" for="resetConfirmPassword">Confirm new password</label>
+          <input id="resetConfirmPassword" class="text-input" type="password" minlength="9" maxlength="128" autocomplete="new-password" required placeholder="At least 9 characters" />
+          <button class="primary-btn" type="submit">Save new password</button>
+        </form>
+        <div id="verifyEmailPanel" class="auth-form hidden">
+          <p>Verify your address using the link in your email. If you need a fresh link, wait for the short resend cooldown.</p>
+          <button id="btnResendVerification" class="primary-btn" type="button">Resend verification link</button>
+          <button id="btnVerifyBack" class="text-link" type="button">Back to sign in</button>
+        </div>
+        <button id="btnCloseAccount" class="ghost-btn" type="button">Continue to EchoZine</button>
+      </section>
     </div>
   </section>
 
+  <dialog id="userSettingsDialog" class="modal-card profile-dialog" aria-labelledby="userSettingsHeading">
+    <h2 id="userSettingsHeading">Settings</h2>
+    <section class="settings-section" aria-labelledby="profileDetailsHeading">
+      <h3 id="profileDetailsHeading">Profile</h3>
+      <form id="profileNameForm" class="settings-form">
+        <label class="field-label" for="profileNameInput">Display name</label>
+        <input id="profileNameInput" class="text-input" type="text" maxlength="80" autocomplete="name" required />
+        <button id="saveProfileName" class="ghost-btn" type="submit">Save display name</button>
+      </form>
+      <p id="profileStatus" class="publish-status" aria-live="polite"></p>
+    </section>
+    <section class="settings-section" aria-labelledby="myStoriesHeading">
+      <h3 id="myStoriesHeading">My stories</h3>
+      <p id="myStoriesStatus" class="publish-status" aria-live="polite">Loading your stories…</p>
+      <ul id="myStoriesList" class="my-stories-list"></ul>
+    </section>
+    <section class="settings-section" aria-labelledby="accountDetailsHeading">
+      <h3 id="accountDetailsHeading">Account details</h3>
+      <p class="settings-value-label">Current email</p>
+      <p id="settingsCurrentEmail" class="settings-value"></p>
+      <form id="changeEmailForm" class="settings-form">
+        <label class="field-label" for="newEmail">Change email address</label>
+        <input id="newEmail" class="text-input" type="email" maxlength="254" autocomplete="email" required />
+        <button id="saveNewEmail" class="ghost-btn" type="submit">Send confirmation email</button>
+      </form>
+      <p class="settings-help">EchoZine sends a confirmation link to your current address. The new address takes effect after confirmation.</p>
+    </section>
+    <form id="changePasswordForm" class="settings-form settings-section">
+      <h3>Change password</h3>
+      <label class="field-label" for="currentPassword">Current password</label>
+      <input id="currentPassword" class="text-input" type="password" autocomplete="current-password" required />
+      <label class="field-label" for="newPassword">New password</label>
+      <input id="newPassword" class="text-input" type="password" minlength="9" maxlength="128" autocomplete="new-password" placeholder="At least 9 characters" required />
+      <label class="field-label" for="confirmNewPassword">Confirm new password</label>
+      <input id="confirmNewPassword" class="text-input" type="password" minlength="9" maxlength="128" autocomplete="new-password" required />
+      <button id="saveNewPassword" class="ghost-btn" type="submit">Change password</button>
+    </form>
+    <section class="settings-section" aria-labelledby="preferencesHeading">
+      <h3 id="preferencesHeading">Preferences</h3>
+      <label class="settings-checkbox" for="ambientSoundPreference">
+        <input id="ambientSoundPreference" type="checkbox" checked />
+        <span>Start stories with ambient sound</span>
+      </label>
+      <p class="settings-help">This preference is saved in this browser. You can still turn sound on or off while reading.</p>
+    </section>
+    <p id="userSettingsStatus" class="publish-status" aria-live="polite"></p>
+    <form method="dialog" class="modal-actions">
+      <button id="signOut" class="ghost-btn" type="button">Sign out</button>
+      <button class="primary-btn" type="submit" autofocus>Done</button>
+    </form>
+  </dialog>
+
   <!-- READER VIEW -->
   <main id="readerView" class="reader-view">
+    <section id="emptyReader" class="empty-reader hidden" aria-labelledby="emptyReaderHeading">
+      <span class="eyebrow">EchoZine</span>
+      <h2 id="emptyReaderHeading">No story is open yet</h2>
+      <p id="emptyReaderMessage">Open a story from its creator’s link, or start one of your own.</p>
+      <button id="btnEmptyCreateStory" class="primary-btn" type="button">Create a story</button>
+    </section>
     <!-- Left Sticky Visual Stage -->
     <aside class="visual-stage">
       <div id="sceneBackdrop" class="scene-backdrop">
@@ -90,9 +188,9 @@
     <!-- Right Scrolling Story Beats -->
     <section class="story-column" id="storyColumn">
       <div class="story-header">
-        <span class="eyebrow" id="storySlug">EchoZine sample story</span>
-        <h2 id="storyTitle">Midnight Rain in Kyoto</h2>
-        <p class="byline" id="storyByline">Illustrative demo story · not a recorded interview</p><audio id="storyNarration" class="story-narration" controls hidden aria-label="Creator narration"></audio>
+        <span class="eyebrow" id="storySlug"></span>
+        <h2 id="storyTitle"></h2>
+        <p class="byline" id="storyByline"></p><audio id="storyNarration" class="story-narration" controls hidden aria-label="Creator narration"></audio>
       </div>
 
       <div id="beatsContainer" class="beats-container"></div>
@@ -101,6 +199,29 @@
         <h3>Make a story from a moment you know</h3>
         <p>Build a scene-by-scene preview from your own words, photos and narration. Try a voice reply attached to one moment.</p>
         <button id="btnJumpStudio" class="primary-btn">Open the story studio →</button>
+        <button id="btnReportStory" class="text-link hidden" type="button">Report this story</button>
+        <section id="storyReportPanel" class="report-panel hidden" aria-labelledby="reportHeading">
+          <h3 id="reportHeading">Report this story</h3>
+          <p>Reports go to the story owner for review. You can report each story once.</p>
+          <p id="storyReportStatus" class="publish-status" aria-live="polite"></p>
+          <form id="storyReportForm" class="auth-form">
+            <label class="field-label" for="reportReason">Reason</label>
+            <select id="reportReason" class="text-input" required>
+              <option value="">Choose a reason</option>
+              <option value="spam">Spam or misleading content</option>
+              <option value="harassment">Harassment or hateful content</option>
+              <option value="copyright">Copyright or ownership concern</option>
+              <option value="privacy">Personal information or privacy concern</option>
+              <option value="other">Other safety concern</option>
+            </select>
+            <label class="field-label" for="reportDetails">Details (optional)</label>
+            <textarea id="reportDetails" class="text-area" rows="3" maxlength="1000" placeholder="Tell the story owner what they should review."></textarea>
+            <div class="studio-actions">
+              <button class="primary-btn" type="submit">Send report</button>
+              <button id="btnCancelReport" class="ghost-btn" type="button">Cancel</button>
+            </div>
+          </form>
+        </section>
       </footer>
     </section>
   </main>
@@ -111,25 +232,24 @@
       <div class="studio-header">
         <div>
           <span class="eyebrow">EchoZine Studio</span>
-          <h2>Compose a voice-led story</h2>
-          <p>Build a short, sound-rich story from the images and moments you want to remember. Your draft stays in this browser session.</p>
+          <h2 id="studioHeading" tabindex="-1">Compose a voice-led story</h2>
+          <p>Write and preview your story here without an account. Sign in when you want to save it or leave a lasting reply.</p>
         </div>
-        <button id="btnLoadSamplePack" class="ghost-btn">✨ Load demo story</button>
       </div>
 
       <div class="studio-grid">
         <div class="studio-panel">
           <h3>1. Name the memory</h3>
           <label class="field-label" for="studioTitle">Story title</label>
-          <input id="studioTitle" class="text-input" type="text" placeholder="e.g., The last train before sunrise" value="A moment worth keeping" />
+          <input id="studioTitle" class="text-input" type="text" maxlength="120" placeholder="Give your story a title" />
           <label class="field-label" for="studioPlace">Place or context</label>
-          <input id="studioPlace" class="text-input" type="text" placeholder="e.g., A night train in Kyoto" value="" maxlength="120" />
+          <input id="studioPlace" class="text-input" type="text" placeholder="Where did it happen? (optional)" maxlength="120" />
 
           <label class="field-label">Ambient Soundscape</label>
           <div class="mood-pills" id="moodPills">
-            <button class="pill active" data-mood="rain">🌧️ Soft Rain</button>
-            <button class="pill" data-mood="cafe">☕ Warm Café</button>
-            <button class="pill" data-mood="night">🌙 Night Drone</button>
+            <button class="pill active" data-mood="rain">Soft Rain</button>
+            <button class="pill" data-mood="cafe">Warm Café</button>
+            <button class="pill" data-mood="night">Night Drone</button>
           </div>
 
           <h3>2. Add your images</h3>
@@ -140,60 +260,59 @@
           <div id="photoPreviewStrip" class="preview-strip"></div>
 
           <h3>3. Tell the story</h3>
-          <textarea id="studioTranscript" class="text-area" rows="4">The last train pulls away as rain turns the platform lights into long reflections. I hear the doors close, the track hum, and the city settle into the dark.</textarea>
+          <label class="field-label" for="studioTranscript">Tell it in your own words</label>
+          <textarea id="studioTranscript" class="text-area" rows="4" maxlength="12000" placeholder="What happened? What did it feel or sound like?"></textarea>
 
           <div class="studio-actions">
-            <button id="btnRecordStudio" class="ghost-btn">🎙️ Record narration</button>
-            <button id="btnGenerateZine" class="primary-btn">⚡ Create story preview</button>
+            <button id="btnRecordStudio" class="ghost-btn">Record narration</button>
+            <button id="btnGenerateZine" class="primary-btn">Create story preview</button>
           </div>
         </div>
 
         <div class="studio-panel pipeline-panel">
-          <h3>From draft to shared story</h3>
+          <h3>What happens next</h3>
           <ol id="pipelineSteps" class="pipeline-steps">
-            <li data-step="0"><span class="step-dot"></span><div><strong>Shape the scenes</strong><p>Your narration becomes a sequence readers can follow</p></div></li>
-            <li data-step="1"><span class="step-dot"></span><div><strong>Layer in sound and images</strong><p>Small, optimized media keeps a zine light to share</p></div></li>
-            <li data-step="2"><span class="step-dot"></span><div><strong>Publish with Amplify</strong><p>Stories and scene replies are saved in the Amplify backend</p></div></li>
-            <li data-step="3"><span class="step-dot"></span><div><strong>Share one link</strong><p>Readers open the story and respond to a specific scene</p></div></li>
+            <li data-step="0"><span class="step-dot"></span><div><strong>Create a preview</strong><p>EchoZine arranges your words into scenes.</p></div></li>
+            <li data-step="1"><span class="step-dot"></span><div><strong>Review your story</strong><p>Open the preview and check how it reads.</p></div></li>
+            <li data-step="2"><span class="step-dot"></span><div><strong>Choose who can see it</strong><p>Save privately or make it public for anyone with the link.</p></div></li>
           </ol>
 
           <div id="pipelineResult" class="pipeline-result hidden">
-            <div class="result-badge">✓ Local preview ready</div>
+            <div class="result-badge">✓ Preview ready</div>
             <p id="resultSummary"></p>
-            <button id="btnOpenGenerated" class="primary-btn">Open Your Generated Zine →</button>
+            <button id="btnOpenGenerated" class="primary-btn">Open story preview</button>
+            <button id="btnContinuePublish" class="ghost-btn" type="button">Choose who can see it</button>
           </div>
 
-          <section class="publish-card" aria-labelledby="publishHeading">
-            <span class="eyebrow">Creator account</span>
-            <h3 id="publishHeading">Publish and share</h3>
-            <p>Sign in to publish a durable story link and leave replies that stay attached to a scene.</p>
-            <p id="authStatus" class="publish-status" aria-live="polite"></p>
-            <form id="authForm" class="auth-form">
-              <label class="field-label" for="authName">Display name</label>
-              <input id="authName" class="text-input hidden" type="text" maxlength="80" autocomplete="name" placeholder="How readers will see you" />
-              <label class="field-label" for="authEmail">Email</label>
-              <input id="authEmail" class="text-input" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com" />
-              <label class="field-label" for="authPassword">Password</label>
-              <input id="authPassword" class="text-input" type="password" minlength="8" maxlength="128" autocomplete="current-password" required placeholder="At least 8 characters" />
-              <div class="studio-actions">
-                <button id="authSubmit" class="primary-btn" type="submit">Sign in</button>
-                <button id="authModeToggle" class="ghost-btn" type="button">Create an account</button>
-              </div>
-            </form>
-            <div id="signedInPanel" class="signed-in-panel hidden">
-              <p id="signedInLabel" class="publish-status"></p>
-              <label class="field-label" for="authorName">Story byline</label>
-              <input id="authorName" class="text-input" type="text" maxlength="80" placeholder="Display name" />
-              <button id="signOut" class="ghost-btn" type="button">Sign out</button>
-            </div>
-            <button id="publishStory" class="primary-btn publish-submit" type="button">Publish this story</button>
+          <section id="publishCard" class="publish-card" aria-labelledby="publishHeading">
+            <span class="eyebrow">Audience</span>
+            <h3 id="publishHeading" tabindex="-1">Save or share your story</h3>
+            <p id="publishAuthPrompt">Your preview is free to create. Sign in to save it to your account or share a public link.</p>
+            <button id="btnStudioAccount" class="ghost-btn" type="button">Sign in to continue</button>
+            <label id="authorNameLabel" class="field-label hidden" for="authorName">Creator name shown on the story</label>
+            <input id="authorName" class="text-input hidden" type="text" maxlength="80" placeholder="Display name" />
+            <label class="settings-checkbox publish-visibility" for="publishPublic">
+              <input id="publishPublic" type="checkbox" />
+              <span><strong>Anyone with this link can read the story</strong><span class="settings-help">Leave unchecked to keep it private to your account.</span></span>
+            </label>
+            <button id="publishStory" class="primary-btn publish-submit" type="button">Save privately</button>
             <p id="publishStatus" class="publish-status" aria-live="polite"></p>
             <div id="storyLinkPanel" class="story-link-panel hidden">
-              <label class="field-label" for="storyLink">Your share link</label>
+              <label id="storyLinkLabel" class="field-label" for="storyLink">Your private story link</label>
               <div class="story-link-row">
                 <input id="storyLink" class="text-input" type="url" readonly />
                 <button id="copyStoryLink" class="ghost-btn" type="button">Copy link</button>
               </div>
+              <div id="storyOwnerActions" class="studio-actions hidden">
+                <button id="toggleStoryVisibility" class="ghost-btn" type="button">Make story private</button>
+                <button id="deleteStory" class="ghost-btn" type="button">Delete story</button>
+              </div>
+              <section id="storyReportsPanel" class="report-panel hidden" aria-labelledby="storyReportsHeading">
+                <h4 id="storyReportsHeading">Reader reports</h4>
+                <p id="storyReportsEmpty">No reports for this story.</p>
+                <ul id="storyReportsList" class="story-reports-list"></ul>
+                <p>Review reports and make the story private if it needs attention.</p>
+              </section>
             </div>
           </section>
         </div>
@@ -202,14 +321,14 @@
   </section>
 
   <!-- VOICE PIN MODAL -->
-  <div id="pinModal" class="modal hidden">
+  <div id="pinModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalHeading" aria-describedby="pinModalDescription">
     <div class="modal-card">
-      <h3>Pin a Spatial Voice Note</h3>
-      <p class="modal-sub">Pinning at <strong id="pinCoordsText">50%, 50%</strong> on <strong id="pinTargetBeat">Beat 1</strong>.</p>
-      <input id="pinAuthor" class="text-input" type="text" placeholder="Your name (e.g., Alex)" value="Guest Judge" />
-      <input id="pinNoteText" class="text-input" type="text" placeholder="Short caption for your voice note" value="Love how the ambient sound shifts right here!" />
+      <h3 id="pinModalHeading">Pin a scene reply</h3>
+      <p id="pinModalDescription" class="modal-sub">Pinning at <strong id="pinCoordsText">50%, 50%</strong> on <strong id="pinTargetBeat">Beat 1</strong>.</p>
+      <input id="pinAuthor" class="text-input" type="text" aria-label="Your name" placeholder="Your name" />
+      <input id="pinNoteText" class="text-input" type="text" aria-label="Short caption for your voice note" placeholder="Short caption for your voice note" />
       <div class="recorder-box">
-        <button id="btnRecPin" class="primary-btn">🎙️ Record 5s Voice Clip</button>
+        <button id="btnRecPin" class="primary-btn">Record 5s voice clip</button>
         <span id="recStatus" class="rec-status">Ready (or save without mic)</span>
       </div>
       <div class="modal-actions">

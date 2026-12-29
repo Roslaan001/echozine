@@ -12,23 +12,23 @@ Photos and voice memos often live in separate apps. Turning them into a story pe
 
 - **Live preview:** [echozine-proto on AWS Amplify](https://preview-sn6u--echozine-proto.amplify.app)
 - **Source:** [github.com/Roslaan001/echozine](https://github.com/Roslaan001/echozine)
-- **Category:** Personal Expression (`#personal-expression`)
 
-The Kyoto, Lagos, Lisbon, and New York examples are fictional, illustrative demos, not recorded interviews or claims about real people. Use stories, images, and recordings you have permission to share.
+The app starts without prefilled stories. Use stories, images, and recordings you have permission to share.
 
 ## How it works
 
 1. Write a short memory. EchoZine arranges the sentences into scenes.
 2. Add up to six optimized photos, choose a generated ambient sound, and optionally record a short narration.
-3. Create an account and publish the story. Amplify stores public stories and their scene data in managed PostgreSQL.
+3. Create an account and choose whether the story is public or private. Amplify stores each saved story and its scene data in managed PostgreSQL.
 4. Share the story link. Readers can add a text or recorded voice response pinned to a position in a scene.
 
-Stories are public after publishing. Readers can open the link without an account; publishing and leaving a lasting response require sign-in. The preview includes a fictional sample story.
+Public stories can be opened by anyone with the link. Private stories are only available to their signed-in owner. Saving a story and leaving a lasting response require a verified email account and a password of at least 9 characters. Password reset is available from the sign-in panel. Signed-in readers can report a public story once, and its owner can review reports and make the story private. Story owners can also delete a story, its replies, and their stored media. Stories open from a creator's link.
 
 ## Built with
 
 - HTML, CSS, and JavaScript, bundled with Vite.
 - AWS Amplify Gen 3 hosting, email/password sign-in, managed PostgreSQL, and a PostgREST-compatible data API.
+- A private S3 bucket for story images and narration, accessed through a small presigned upload API.
 - Row-level security policies that let readers view public stories while restricting story changes to their authors; signed-in readers can reply to public stories.
 - Browser media APIs for image compression, microphone recording, and playback; browser audio synthesis for ambient textures.
 
@@ -36,7 +36,9 @@ The AWS Agent Toolkit Amplify skill was installed and used to guide the Amplify 
 
 ### Media and size limits
 
-This prototype stores compressed media inside the story record rather than in separate object storage. The app limits the combined story image and narration payload to 800,000 characters and limits recorded narration to about 20 seconds. Large or unusually detailed images may still make a story too large to publish. A future storage layer should move media to object storage and keep only references in PostgreSQL.
+Each image, narration, or scene-reply voice note upload is limited to 10 MB. The app stores media asset IDs in PostgreSQL and keeps the objects in a private S3 bucket; the media API issues short-lived upload and playback URLs. Recorded narration and reply voice notes are limited to about 20 seconds. Story deletion first makes the story private, then removes attached S3 objects and metadata before deleting the story and replies.
+
+To provision the preview bucket and presigning API, then deploy the frontend and media-table migration to the Amplify preview environment, run `infra/media-api/deploy-preview.sh` with AWS credentials for the EchoZine account. The script deploys the API and S3 bucket in `us-east-2`, sets the preview API URL, and deploys the app. It limits browser access to the EchoZine preview origin. Set `ECHOZINE_ALLOWED_ORIGIN` to an exact HTTPS origin when using another host.
 
 ## Run locally
 
@@ -57,7 +59,7 @@ Amplify’s build service injects `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUB
 
 ## Cost
 
-The app uses AWS Amplify hosting and one Gen 3 backend. On Amplify Basic, usage is $0/month within the plan’s included allowances. The backend includes its own capacity and storage allowances; when Basic allowances are reached, affected resources pause until the next month. EchoZine uses no paid AI service or separate media storage. See [AWS Amplify pricing](https://aws.amazon.com/amplify/pricing/) for current limits.
+The app uses AWS Amplify hosting and one Gen 3 backend, plus an S3 bucket and a small API for private media uploads and playback. AWS charges depend on the selected plan and actual storage, request, and data-transfer usage; review current [AWS Amplify pricing](https://aws.amazon.com/amplify/pricing/) and [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/) before a public launch. EchoZine uses no paid AI generation service.
 
 ## License
 

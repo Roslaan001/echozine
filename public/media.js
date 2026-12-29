@@ -1,0 +1,89 @@
+import { getBackend } from './backend-client.js';
+
+const apiUrl = (import.meta.env.VITE_ECHOZINE_MEDIA_API_URL || '').replace(/\/$/, '');
+
+function requireMediaApi() {
+  if (!apiUrl) throw new Error('Media storage is not connected in this environment yet.');
+  return apiUrl;
+}
+
+async function sessionToken() {
+  const backend = getBackend();
+  const { data, error } = await backend.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error('Sign in again before uploading story media.');
+  return data.session.access_token;
+}
+
+export function isMediaAssetId(value) {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function dataUrlToBlob(dataUrl) {
+  const match = /^data:([^;,]+)(?:;[^,]*)*;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
+  if (!match) throw new Error('This media file could not be prepared for upload.');
+  const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
+  return new Blob([bytes], { type: match[1] });
+}
+
+export async function uploadMedia(dataUrl) {
+  const base = requireMediaApi();
+  const blob = dataUrlToBlob(dataUrl);
+  const token = await sessionToken();
+  const response = await fetch(`${base}/uploads`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ contentType: blob.type, sizeBytes: blob.size }),
+  });
+  if (!response.ok) throw new Error('Could not prepare this media upload. Please try again.');
+  const { id, upload } = await response.json();
+  const form = new FormData();
+  for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
+  form.append('file', blob);
+  const uploaded = await fetch(upload.url, { method: 'POST', body: form });
+  if (!uploaded.ok) {
+    await deleteMedia(id).catch(() => {});
+    throw new Error('Media upload failed. Check your connection and try again.');
+  }
+  return id;
+}
+
+export async function getMediaUrl(id) {
+  if (!isMediaAssetId(id)) return id;
+  const base = requireMediaApi();
+  let token = null;
+  try {
+    const backend = getBackend();
+    const { data } = await backend.auth.getSession();
+    token = data.session?.access_token || null;
+  } catch { /* Public stories need no reader session. */ }
+  const headers = token ? { authorization: `Bearer ${token}` } : {};
+  const response = await fetch(`${base}/media/${encodeURIComponent(id)}`, { headers });
+  if (!response.ok) throw new Error('This story media is unavailable.');
+  return (await response.json()).url;
+}
+
+export async function deleteMedia(id) {
+  if (!isMediaAssetId(id)) return;
+  const base = requireMediaApi();
+  const token = await sessionToken();
+  const response = await fetch(`${base}/media/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('Could not remove a story media file. Please try again.');
+}
+
+export async function deleteStoryWithMedia(storyId) {
+  if (!isMediaAssetId(storyId)) throw new Error('This story could not be identified for deletion.');
+  const base = requireMediaApi();
+  const token = await sessionToken();
+  const response = await fetch(`${base}/stories/${encodeURIComponent(storyId)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    let message = 'Could not delete the story and its media. Please try again.';
+    try { message = (await response.json()).error || message; } catch { /* Keep the fallback. */ }
+    throw new Error(message);
+  }
+}

@@ -3,3 +3,5 @@ submission/
 /amplify.local.json
 /node_modules/
 /dist/
+
+/infra/*/src/node_modules/

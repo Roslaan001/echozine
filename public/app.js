@@ -27,129 +27,7 @@ function makeSvgScene(c1, c2, c3, accent, motif) {
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 }
 
-const ZINE_LIBRARY = {
-  kyoto: {
-    id: "9e1cf6ea-7d6d-4c8d-9a7d-63034c4d3e44",
-    slug: "/zine/midnight-rain-kyoto",
-    place: "Pontocho Alley, Kyoto",
-    title: "Midnight Rain in Kyoto",
-    byline: "Illustrative demo story · not a recorded interview",
-    beats: [
-      {
-        id: "k1", chapter: "Beat 1 / 4", time: "00:00 – 00:14", title: "Lanterns on Wet Cobblestone",
-        ambient: "Soft Rain", mood: "rain",
-        quote: "The whole alley turned into a mirror ten seconds after the storm broke.",
-        body: "I stepped under a cedar awning in Pontocho Alley, hit record on a voice memo, and watched amber lantern light stretch across the wet stone.",
-        bg: makeSvgScene("#0f172a", "#1e293b", "#090d16", "#f59e0b",
-          `<circle cx="780" cy="280" r="90" fill="#fbbf24" opacity="0.22"/>
-           <rect x="740" y="220" width="80" height="120" rx="40" fill="#f59e0b" opacity="0.75"/>
-           <ellipse cx="780" cy="720" rx="180" ry="26" fill="#f59e0b" opacity="0.25"/>
-           <path d="M0 640 L1200 600 L1200 900 L0 900 Z" fill="#05070c" opacity="0.65"/>`),
-        pins: [{ id: "p1", author: "Nadia", note: "The lantern reflection feels like a film still!", x: 64, y: 42, audioUrl: null }]
-      },
-      {
-        id: "k2", chapter: "Beat 2 / 4", time: "00:14 – 00:29", title: "Steam from a Six-Seat Counter",
-        ambient: "Warm Café", mood: "cafe",
-        quote: "A cedar door slid open and warm broth fogged up my camera lens.",
-        body: "Inside, an elderly chef poured dashi in silence while a tiny radio played 1970s bossa nova. Nobody looked at a screen.",
-        bg: makeSvgScene("#1f1612", "#3b2314", "#120c09", "#fb923c",
-          `<circle cx="420" cy="420" r="170" fill="#fb923c" opacity="0.2"/>
-           <path d="M320 620 Q420 540 520 620 Z" fill="#f97316" opacity="0.35"/>
-           <path d="M390 480 Q360 390 410 310 M450 480 Q480 390 430 300" stroke="#fde68a" stroke-width="6" fill="none" opacity="0.35"/>`),
-        pins: [{ id: "p2", author: "Tunde", note: "I can literally hear the rain outside this ramen bar.", x: 38, y: 55, audioUrl: null }]
-      },
-      {
-        id: "k3", chapter: "Beat 3 / 4", time: "00:29 – 00:44", title: "The Last Train Over Kamogawa",
-        ambient: "Night Drone", mood: "night",
-        quote: "Three lit carriages glided across the river like a paper lantern.",
-        body: "By midnight the street was empty. Just footsteps, distant steel on wet rails, and the feeling of being wide awake in a quiet city.",
-        bg: makeSvgScene("#081124", "#102a43", "#050914", "#38bdf8",
-          `<rect x="0" y="500" width="1200" height="12" fill="#38bdf8" opacity="0.5"/>
-           <rect x="260" y="468" width="420" height="32" rx="6" fill="#e0f2fe" opacity="0.75"/>
-           <rect x="260" y="540" width="420" height="18" rx="9" fill="#38bdf8" opacity="0.22"/>`),
-        pins: []
-      },
-      {
-        id: "k4", chapter: "Beat 4 / 4", time: "00:44 – 00:58", title: "Keeping the Sound, Not Just the Photo",
-        ambient: "Soft Rain", mood: "rain",
-        quote: "Photos freeze what a place looked like. Sound brings back how it felt.",
-        body: "EchoZine pairs your voice, ambient texture, and reader voice-note pins into one living page anyone can open at a single link.",
-        bg: makeSvgScene("#13111c", "#2d1b4e", "#090812", "#c084fc",
-          `<circle cx="600" cy="410" r="210" fill="#c084fc" opacity="0.16"/>
-           <circle cx="600" cy="410" r="130" stroke="#f59e0b" stroke-width="2" fill="none" opacity="0.45"/>
-           <circle cx="600" cy="410" r="70" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.55"/>`),
-        pins: []
-      }
-    ]
-  },
-  lagos: {
-    slug: "/zine/lagos-dawn-danfo-to-marina",
-    place: "Oshodi to Marina, Lagos",
-    title: "Lagos Dawn: From Danfo to Marina",
-    byline: "Illustrative sample · replace with a memory shared with permission",
-    beats: [
-      {
-        id: "l1", chapter: "Beat 1 / 3", time: "00:00 – 00:15", title: "5:40 AM Over Third Mainland",
-        ambient: "Night Drone", mood: "night",
-        quote: "Lagoon mist sits low over the bridge while yellow headlights stitch the dark.",
-        body: "Before the rush hits, the whole lagoon breathes. Fishermen push wooden canoes past the bridge pillars in near silence.",
-        bg: makeSvgScene("#0c1428", "#1e3a5f", "#080d18", "#facc15",
-          `<rect x="0" y="540" width="1200" height="10" fill="#facc15" opacity="0.55"/>
-           <circle cx="880" cy="300" r="110" fill="#f59e0b" opacity="0.25"/>
-           <path d="M0 640 Q300 600 600 640 T1200 640 L1200 900 L0 900 Z" fill="#061224" opacity="0.8"/>`),
-        pins: [{ id: "lp1", author: "Seyi", note: "Third Mainland at 5:40 AM is a whole different planet!", x: 48, y: 45, audioUrl: null }]
-      },
-      {
-        id: "l2", chapter: "Beat 2 / 3", time: "00:15 – 00:30", title: "Kerosene Lamps & Hot Akara",
-        ambient: "Warm Café", mood: "cafe",
-        quote: "The smell of fresh akara and fried yam wakes the street faster than any alarm.",
-        body: "Conductors call routes in rhythmic shorthand while commuters trade crisp notes for paper-wrapped breakfast.",
-        bg: makeSvgScene("#24120c", "#5c250e", "#120906", "#fb923c",
-          `<circle cx="520" cy="390" r="180" fill="#f97316" opacity="0.26"/>
-           <circle cx="520" cy="390" r="70" fill="#fde047" opacity="0.35"/>`),
-        pins: []
-      },
-      {
-        id: "l3", chapter: "Beat 3 / 3", time: "00:30 – 00:45", title: "Ferry Horn Across Marina",
-        ambient: "Soft Rain", mood: "rain",
-        quote: "By the time the ferry horn echoes across Marina, the whole city is singing.",
-        body: "Glass towers catch the first gold of sunrise, and a 60-second voice memo captures a morning no static gallery could hold.",
-        bg: makeSvgScene("#102030", "#1f4e5f", "#09131d", "#38bdf8",
-          `<rect x="220" y="220" width="90" height="420" fill="#0f172a" opacity="0.7"/>
-           <rect x="340" y="160" width="120" height="480" fill="#1e293b" opacity="0.75"/>
-           <rect x="490" y="260" width="100" height="380" fill="#0f172a" opacity="0.7"/>
-           <circle cx="840" cy="240" r="95" fill="#fbbf24" opacity="0.35"/>`),
-        pins: []
-      }
-    ]
-  },
-
-  lisbon: {
-    slug: "/zine/lisbon-blue-hour",
-    place: "Cais do Sodré, Lisbon",
-    title: "Blue Hour, Before the City Wakes",
-    byline: "Fictional sample story · an imagined moment",
-    beats: [
-      { id: "li1", chapter: "Beat 1 / 3", time: "00:00 – 00:16", title: "The River Holds the Last Light", ambient: "Night Drone", mood: "night", quote: "The Tagus kept a thin line of blue after the sky had gone dark.", body: "At the water's edge, a bicycle bell crossed the hush. One ferry moved slowly through the fading light.", bg: "linear-gradient(145deg, #10233b, #315976 55%, #091522)", pins: [] },
-      { id: "li2", chapter: "Beat 2 / 3", time: "00:16 – 00:32", title: "A Window Opens Above the Street", ambient: "Warm Café", mood: "cafe", quote: "A lamp came on behind a tiled window, then another, then another.", body: "The evening settled into small sounds: a chair across stone, a kettle, a conversation drifting down from an open balcony.", bg: "linear-gradient(145deg, #261b1b, #634039 55%, #120f16)", pins: [] },
-      { id: "li3", chapter: "Beat 3 / 3", time: "00:32 – 00:48", title: "The Walk Home", ambient: "Soft Rain", mood: "rain", quote: "I kept the voice memo because the quiet felt like part of the view.", body: "This imagined postcard holds the last light, a few city sounds, and the pause between one place and the next.", bg: "linear-gradient(145deg, #17182a, #47304a 55%, #090c18)", pins: [] }
-    ]
-  },
-  newyork: {
-    slug: "/zine/new-york-first-train",
-    place: "Lower Manhattan, New York",
-    title: "First Train, First Coffee",
-    byline: "Fictional sample story · an imagined moment",
-    beats: [
-      { id: "ny1", chapter: "Beat 1 / 3", time: "00:00 – 00:15", title: "A Platform Before Rush Hour", ambient: "Night Drone", mood: "night", quote: "Before the platform filled, every arriving train sounded like weather.", body: "A paper cup warmed one hand. Fluorescent light blurred against the tunnel as a low rumble grew closer.", bg: "linear-gradient(145deg, #101725, #364255 55%, #090d16)", pins: [] },
-      { id: "ny2", chapter: "Beat 2 / 3", time: "00:15 – 00:30", title: "Steam on the Corner", ambient: "Warm Café", mood: "cafe", quote: "The coffee cart was open; the block was still deciding to wake up.", body: "A lid clicked into place. A delivery truck passed. The first sunlight found the upper windows while the sidewalk stayed cool.", bg: "linear-gradient(145deg, #25201c, #715036 55%, #111019)", pins: [] },
-      { id: "ny3", chapter: "Beat 3 / 3", time: "00:30 – 00:45", title: "A Minute Kept for Later", ambient: "Soft Rain", mood: "rain", quote: "I recorded the quiet before the day became a list of places to be.", body: "This fictional sample is a small audio postcard: the train, the coffee cart, and a city at the edge of morning.", bg: "linear-gradient(145deg, #122333, #355465 55%, #0a111c)", pins: [] }
-    ]
-  },
-
-};
-
-let currentZine = JSON.parse(JSON.stringify(ZINE_LIBRARY.kyoto));
+let currentZine = null;
 let activeBeatIdx = 0;
 let soundEnabled = false;
 let isPlaying = false;
@@ -250,6 +128,29 @@ function stopAmbient() {
 }
 
 function renderZine() {
+  const hasStory = Boolean(currentZine?.beats?.length);
+  document.getElementById("emptyReader").classList.toggle("hidden", hasStory);
+  document.querySelector(".visual-stage").classList.toggle("hidden", !hasStory);
+  document.getElementById("storyColumn").classList.toggle("hidden", !hasStory);
+  document.getElementById("btnSoundToggle").disabled = !hasStory;
+  document.getElementById("btnPlayPause").disabled = !hasStory;
+  document.getElementById("btnAddPin").disabled = !hasStory;
+  if (!hasStory) {
+    isPlaying = false;
+    soundEnabled = false;
+    window.speechSynthesis?.cancel();
+    document.getElementById("waveform").classList.remove("active");
+    const narration = document.getElementById("storyNarration");
+    narration.pause();
+    narration.removeAttribute("src");
+    narration.hidden = true;
+    document.getElementById("beatsContainer").replaceChildren();
+    document.getElementById("progressRail").replaceChildren();
+    document.getElementById("sceneArt").style.background = "";
+    document.getElementById("pinsLayer").replaceChildren();
+    stopAmbient();
+    return;
+  }
   document.getElementById("storySlug").textContent = currentZine.place || "EchoZine story";
   document.getElementById("storyTitle").textContent = currentZine.title;
   document.getElementById("storyByline").textContent = currentZine.byline || "Created in EchoZine Studio";
@@ -327,7 +228,7 @@ function renderPins(beat) {
     btn.className = "voice-pin";
     btn.style.left = `${pin.x}%`;
     btn.style.top = `${pin.y}%`;
-    btn.innerHTML = `<span>🎙️</span><strong>${escapeHtml(pin.author)}:</strong> <span>${escapeHtml(pin.note)}</span>`;
+    btn.innerHTML = `<strong>${escapeHtml(pin.author)}:</strong> <span>${escapeHtml(pin.note)}</span>`;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       btn.classList.add("playing");
@@ -368,17 +269,20 @@ function speakBeat(idx) {
       document.querySelectorAll(".beat-card")[idx + 1]?.scrollIntoView({ behavior: "smooth", block: "center" });
     } else {
       setPlaying(false);
+      toggleSound(false);
     }
   };
   window.speechSynthesis.speak(utter);
 }
 
 function setPlaying(playing) {
+  if (playing && !currentZine?.beats?.length) return;
   isPlaying = playing;
   document.getElementById("btnPlayPause").textContent = playing ? "⏸ Pause" : "▶ Auto-Play";
   document.getElementById("waveform").classList.toggle("active", playing);
   if (playing) {
-    if (!soundEnabled) toggleSound(true);
+    const ambientSoundPreference = localStorage.getItem("echozine.ambientSoundByDefault") !== "off";
+    if (!soundEnabled && ambientSoundPreference) toggleSound(true);
     speakBeat(activeBeatIdx);
   } else if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
@@ -388,7 +292,8 @@ function setPlaying(playing) {
 function toggleSound(forceState) {
   soundEnabled = typeof forceState === "boolean" ? forceState : !soundEnabled;
   document.getElementById("btnSoundToggle").textContent = soundEnabled ? "🔊 Sound On" : "🔇 Sound Off";
-  if (soundEnabled) playAmbientMood(currentZine.beats[activeBeatIdx].mood);
+  if (soundEnabled && currentZine?.beats?.length) playAmbientMood(currentZine.beats[activeBeatIdx].mood);
+  else if (soundEnabled) soundEnabled = false;
   else stopAmbient();
 }
 
@@ -401,7 +306,32 @@ function openPinModal(x, y) {
   document.getElementById("pinTargetBeat").textContent = currentZine.beats[activeBeatIdx].chapter;
   document.getElementById("pinCoordsText").textContent = `${Math.round(x)}%, ${Math.round(y)}%`;
   document.getElementById("pinModal").classList.remove("hidden");
+  document.getElementById("pinAuthor").focus();
 }
+
+function closePinModal() {
+  document.getElementById("pinModal").classList.add("hidden");
+  document.getElementById("btnAddPin").focus();
+}
+
+document.getElementById("pinModal").addEventListener("keydown", event => {
+  const modal = event.currentTarget;
+  if (event.key === "Escape") {
+    closePinModal();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const controls = [...modal.querySelectorAll("button:not([disabled]), input:not([disabled]), textarea:not([disabled])")];
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 
 document.getElementById("pinsLayer").addEventListener("click", (e) => {
   const rect = e.currentTarget.getBoundingClientRect();
@@ -411,7 +341,7 @@ document.getElementById("pinsLayer").addEventListener("click", (e) => {
 });
 
 document.getElementById("btnAddPin").addEventListener("click", () => openPinModal(50, 48));
-document.getElementById("btnCancelPin").addEventListener("click", () => document.getElementById("pinModal").classList.add("hidden"));
+document.getElementById("btnCancelPin").addEventListener("click", closePinModal);
 
 document.getElementById("btnRecPin").addEventListener("click", async () => {
   const status = document.getElementById("recStatus");
@@ -460,29 +390,60 @@ document.getElementById("btnSavePin").addEventListener("click", async () => {
       return;
     }
     pin.id = saved.id;
+    pin.audioAssetId = saved.audioAssetId || null;
   }
   currentZine.beats[activeBeatIdx].pins.push(pin);
   renderPins(currentZine.beats[activeBeatIdx]);
-  document.getElementById("pinModal").classList.add("hidden");
+  closePinModal();
 });
 
-// Switch between curated zines
-document.getElementById("zineSwitcher").addEventListener("change", (e) => {
-  setPlaying(false);
-  currentZine = JSON.parse(JSON.stringify(ZINE_LIBRARY[e.target.value]));
-  renderZine();
-  switchView("reader");
+document.getElementById("btnCreateFirstStory").addEventListener("click", () => {
+  document.getElementById("coverOverlay").classList.add("hidden");
+  document.getElementById("coverOverlay").classList.remove("account-open");
+  document.getElementById("coverAuthPanel").classList.add("hidden");
+  switchView("studio");
+  toggleSound(false);
+  document.getElementById("studioHeading").focus();
 });
+document.getElementById("btnEmptyCreateStory").addEventListener("click", () => {
+  document.getElementById("coverOverlay").classList.add("hidden");
+  switchView("studio");
+  document.getElementById("studioHeading").focus();
+});
+document.getElementById("btnOpenAccount").addEventListener("click", () => {
+  const accountButton = document.getElementById("btnAccount");
+  if (!accountButton.classList.contains("hidden")) showAccountPanel();
+  else document.getElementById("btnUserSettings").click();
+});
+document.getElementById("btnAccount").addEventListener("click", showAccountPanel);
+document.getElementById("btnStudioAccount").addEventListener("click", showAccountPanel);
+document.getElementById("btnCloseAccount").addEventListener("click", () => {
+  const cover = document.getElementById("coverOverlay");
+  cover.classList.add("hidden");
+  cover.classList.remove("account-open");
+});
+document.getElementById("btnContinuePublish").addEventListener("click", focusPublishSection);
 
-document.getElementById("btnEnterSound").addEventListener("click", () => {
-  document.getElementById("coverOverlay").classList.add("hidden");
-  toggleSound(true);
-  setPlaying(true);
+function showAccountPanel() {
+  const cover = document.getElementById("coverOverlay");
+  cover.classList.remove("hidden");
+  cover.classList.add("account-open");
+  document.getElementById("coverAuthPanel").classList.remove("hidden");
+  const heading = document.getElementById("accountHeading");
+  heading.scrollIntoView({ behavior: "smooth", block: "center" });
+  heading.focus({ preventScroll: true });
+}
+window.EchoZineOpenAccount = showAccountPanel;
+
+function focusPublishSection() {
+  const heading = document.getElementById("publishHeading");
+  heading.scrollIntoView({ behavior: "smooth", block: "center" });
+  heading.focus({ preventScroll: true });
+}
+document.getElementById("btnSoundToggle").addEventListener("click", () => {
+  toggleSound();
+  localStorage.setItem("echozine.ambientSoundByDefault", soundEnabled ? "on" : "off");
 });
-document.getElementById("btnEnterSilent").addEventListener("click", () => {
-  document.getElementById("coverOverlay").classList.add("hidden");
-});
-document.getElementById("btnSoundToggle").addEventListener("click", () => toggleSound());
 document.getElementById("btnPlayPause").addEventListener("click", () => setPlaying(!isPlaying));
 
 function switchView(view) {
@@ -496,6 +457,13 @@ function switchView(view) {
 document.getElementById("btnViewReader").addEventListener("click", () => switchView("reader"));
 document.getElementById("btnViewStudio").addEventListener("click", () => switchView("studio"));
 document.getElementById("btnJumpStudio").addEventListener("click", () => switchView("studio"));
+document.getElementById("btnHome").addEventListener("click", () => {
+  setPlaying(false);
+  window.history.replaceState(null, "", "/");
+  document.getElementById("coverAuthPanel").classList.add("hidden");
+  document.getElementById("coverOverlay").classList.remove("hidden", "account-open");
+  switchView("reader");
+});
 
 // Studio
 document.querySelectorAll("#moodPills .pill").forEach(pill => {
@@ -528,17 +496,6 @@ document.getElementById("photoUpload").addEventListener("change", async (e) => {
   document.getElementById("photoUploadLabel").textContent = `${studioPhotos.length} photo(s) ready`;
 });
 
-document.getElementById("btnLoadSamplePack").addEventListener("click", () => {
-  document.getElementById("studioTitle").value = "Midnight Rain in Kyoto";
-  document.getElementById("studioPlace").value = "A fictional Kyoto night";
-  document.getElementById("studioTranscript").value =
-    "Illustrative demo story, not a recorded interview: Rain turns the platform lights into long reflections. The last train pulls away, the track hum fades, and the city settles into the dark.";
-  studioPhotos = [];
-  studioImageData = [];
-  document.getElementById("photoPreviewStrip").innerHTML = "";
-  document.getElementById("photoUploadLabel").textContent = "Demo story loaded; add your own photos";
-});
-
 document.getElementById("btnRecordStudio").addEventListener("click", async () => {
   const button = document.getElementById("btnRecordStudio");
   if (studioMediaRecorder?.state === "recording") { clearTimeout(studioStopTimer); studioMediaRecorder.stop(); return; }
@@ -560,7 +517,7 @@ document.getElementById("btnRecordStudio").addEventListener("click", async () =>
         studioRecordingData = await blobToDataUrl(blob);
         if (studioRecordingData.length > 360000) {
           studioRecordingData = null;
-          button.textContent = "Narration too long to publish · record a shorter clip";
+          button.textContent = "Narration is too long · record a shorter clip";
         } else {
           button.textContent = "✓ Narration recorded · record again";
         }
@@ -591,52 +548,50 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
   const resultBox = document.getElementById("pipelineResult");
   resultBox.classList.add("hidden");
   steps.forEach(s => s.classList.remove("running", "done"));
+  currentZine = null;
+  renderZine();
+  const sentences = transcript.split(/(?<=[.!?])\s+/).filter(Boolean);
+  if (sentences.length > 20) {
+    document.getElementById("studioTranscript").focus();
+    document.querySelector("#pipelineResult .result-badge").textContent = "Story needs fewer scenes";
+    document.getElementById("resultSummary").textContent = "Keep your story to 20 scenes or fewer. Shorten the text or combine a few sentences, then create the preview again.";
+    document.getElementById("pipelineResult").classList.remove("hidden");
+    return;
+  }
+  document.querySelector("#pipelineResult .result-badge").textContent = "✓ Preview ready";
+  const title = document.getElementById("studioTitle").value.trim() || "Untitled Story";
+  const palettes = [
+    makeSvgScene("#171529", "#312e81", "#090a14", "#f59e0b", `<circle cx="580" cy="380" r="180" fill="#f59e0b" opacity="0.22"/>`),
+    makeSvgScene("#1b1310", "#451a03", "#0c0908", "#fb7185", `<circle cx="680" cy="420" r="200" fill="#fb7185" opacity="0.2"/>`),
+    makeSvgScene("#091926", "#164e63", "#060d14", "#38bdf8", `<circle cx="480" cy="360" r="190" fill="#38bdf8" opacity="0.22"/>`)
+  ];
 
-  steps.forEach((step, i) => {
-    setTimeout(() => {
-      if (i > 0) { steps[i - 1].classList.remove("running"); steps[i - 1].classList.add("done"); }
-      step.classList.add("running");
-    }, i * 550);
-  });
-
-  setTimeout(() => {
-    steps[steps.length - 1].classList.remove("running");
-    steps[steps.length - 1].classList.add("done");
-
-    const title = document.getElementById("studioTitle").value.trim() || "Untitled Living Zine";
-    const sentences = document.getElementById("studioTranscript").value.split(/(?<=[.!?])\s+/).filter(Boolean);
-    const palettes = [
-      makeSvgScene("#171529", "#312e81", "#090a14", "#f59e0b", `<circle cx="580" cy="380" r="180" fill="#f59e0b" opacity="0.22"/>`),
-      makeSvgScene("#1b1310", "#451a03", "#0c0908", "#fb7185", `<circle cx="680" cy="420" r="200" fill="#fb7185" opacity="0.2"/>`),
-      makeSvgScene("#091926", "#164e63", "#060d14", "#38bdf8", `<circle cx="480" cy="360" r="190" fill="#38bdf8" opacity="0.22"/>`)
-    ];
-
-    currentZine = {
-      slug: `/zine/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-      title,
-      place,
-      byline: "Created in EchoZine Studio · local browser preview",
-      narrationUrl: studioRecordingUrl,
-      narrationData: studioRecordingData,
-      beats: sentences.map((s, idx) => ({
-        id: `gen-${idx}`,
-        chapter: `Beat ${idx + 1} / ${sentences.length}`,
-        time: `00:${String(idx * 12).padStart(2, "0")} – 00:${String((idx + 1) * 12).padStart(2, "0")}`,
-        title: `Chapter ${idx + 1}`,
-        ambient: selectedMood === "rain" ? "Soft Rain" : selectedMood === "cafe" ? "Warm Café" : "Night Drone",
-        mood: selectedMood,
-        quote: s,
-        body: "A local preview beat arranged from the story text you provided.",
-        bg: studioPhotos[idx] || palettes[idx % palettes.length],
-        imageData: studioImageData[idx] || null,
-        pins: []
-      }))
-    };
-
-    document.getElementById("resultSummary").textContent =
-      `Created a ${currentZine.beats.length}-scene preview for "${title}". Sign in to publish it with a shareable link.`;
-    resultBox.classList.remove("hidden");
-  }, steps.length * 550 + 350);
+  currentZine = {
+    slug: `/zine/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    title,
+    place,
+    byline: "Created in EchoZine Studio · local browser preview",
+    narrationUrl: studioRecordingUrl,
+    narrationData: studioRecordingData,
+    beats: sentences.map((sentence, idx) => ({
+      id: `gen-${idx}`,
+      chapter: `Scene ${idx + 1} / ${sentences.length}`,
+      time: `00:${String(idx * 12).padStart(2, "0")} – 00:${String((idx + 1) * 12).padStart(2, "0")}`,
+      title: `Scene ${idx + 1}`,
+      ambient: selectedMood === "rain" ? "Soft Rain" : selectedMood === "cafe" ? "Warm Café" : "Night Drone",
+      mood: selectedMood,
+      quote: sentence,
+      body: "",
+      bg: studioPhotos[idx] || palettes[idx % palettes.length],
+      imageData: studioImageData[idx] || null,
+      pins: []
+    }))
+  };
+  steps[0]?.classList.add("done");
+  steps[1]?.classList.add("done");
+  document.getElementById("resultSummary").textContent =
+    `Your preview has ${currentZine.beats.length} scenes. Review it, then choose who can see it.`;
+  resultBox.classList.remove("hidden");
 });
 
 document.getElementById("btnOpenGenerated").addEventListener("click", () => {

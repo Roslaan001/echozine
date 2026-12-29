@@ -1,0 +1,122 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Private S3 media storage and presigned upload API for EchoZine
+
+Parameters:
+  BackendUrl:
+    Type: String
+    Description: Amplify Gen 3 preview backend URL
+  PublishableKey:
+    Type: String
+    NoEcho: true
+    Description: Amplify Gen 3 preview publishable key
+  BucketName:
+    Type: String
+    Default: echozine-media-049637491884-us-east-2
+  AllowedOrigin:
+    Type: String
+    Description: Exact HTTPS origin allowed to call the media service from a browser
+
+Resources:
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [GET, HEAD, POST]
+            AllowedOrigins: [!Ref AllowedOrigin]
+            ExposedHeaders: [ETag]
+            MaxAge: 600
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+  MediaBucketTlsOnlyPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt MediaBucket.Arn
+              - !Sub '${MediaBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  MediaApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 15
+      Environment:
+        Variables:
+          MEDIA_BUCKET: !Ref MediaBucket
+          BACKEND_URL: !Ref BackendUrl
+          PUBLISHABLE_KEY: !Ref PublishableKey
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+              Resource: !Sub '${MediaBucket.Arn}/*'
+      Events:
+        Upload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /uploads
+            Method: POST
+        Read:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /media/{id}
+            Method: GET
+        Delete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /media/{id}
+            Method: DELETE
+        DeleteStory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /stories/{id}
+            Method: DELETE
+  MediaApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, DELETE, OPTIONS]
+        MaxAge: 600
+
+Outputs:
+  MediaApiUrl:
+    Description: EchoZine media API base URL
+    Value: !Sub 'https://${MediaApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  MediaBucketName:
+    Value: !Ref MediaBucket

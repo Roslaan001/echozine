@@ -1,12 +1,36 @@
 import { getBackend } from './backend-client.js';
+import { deleteMedia, deleteStoryWithMedia, getMediaUrl, isMediaAssetId, uploadMedia } from './media.js';
 
 const $ = id => document.getElementById(id);
-const DEMO_ID = '9e1cf6ea-7d6d-4c8d-9a7d-63034c4d3e44';
 let signUpMode = false;
 let currentUser = null;
+let loadedStory = null;
+let authPanelMode = 'signin';
+let ambientSoundByDefault = localStorage.getItem('echozine.ambientSoundByDefault') !== 'off';
+let verificationResendAllowedAt = 0;
+let verificationResendTimer = null;
 
 function setMessage(message, tone = 'info') {
   const node = $('publishStatus');
+  node.textContent = message;
+  node.dataset.tone = tone;
+}
+
+function showUnavailableStory(message) {
+  $('emptyReaderMessage').textContent = message;
+  $('coverOverlay').classList.add('hidden');
+  $('coverOverlay').classList.remove('account-open');
+  $('coverAuthPanel').classList.add('hidden');
+}
+
+function setAuthMessage(message, tone = 'info') {
+  const node = $('authStatus');
+  node.textContent = message;
+  node.dataset.tone = tone;
+}
+
+function setReportMessage(message, tone = 'info') {
+  const node = $('storyReportStatus');
   node.textContent = message;
   node.dataset.tone = tone;
 }
@@ -17,17 +41,87 @@ function clientOrMessage() {
 }
 
 function renderAuth() {
+  const signedIn = Boolean(currentUser);
   $('authName').classList.toggle('hidden', !signUpMode);
+  $('authNameLabel').classList.toggle('hidden', !signUpMode);
+  $('authName').required = signUpMode;
   $('authSubmit').textContent = signUpMode ? 'Create account' : 'Sign in';
-  $('authModeToggle').textContent = signUpMode ? 'I already have an account' : 'Create an account';
-  $('authForm').classList.toggle('hidden', Boolean(currentUser));
-  $('signedInPanel').classList.toggle('hidden', !currentUser);
-  if (currentUser) {
-    $('signedInLabel').textContent = `Signed in as ${currentUser.email || 'EchoZine creator'}`;
+  $('authPassword').minLength = 9;
+  $('authPassword').autocomplete = signUpMode ? 'new-password' : 'current-password';
+  $('authPassword').placeholder = 'At least 9 characters';
+  $('authSignInMode').classList.toggle('active', !signUpMode);
+  $('authSignInMode').setAttribute('aria-pressed', String(!signUpMode));
+  $('authCreateMode').classList.toggle('active', signUpMode);
+  $('authCreateMode').setAttribute('aria-pressed', String(signUpMode));
+  $('authModeHelp').textContent = signUpMode
+    ? 'New to EchoZine? Create an account to save stories and lasting scene replies.'
+    : 'Already have an account? Sign in to save a story or reply.';
+  $('btnForgotPassword').classList.toggle('hidden', signUpMode);
+  $('authForm').classList.toggle('hidden', signedIn || authPanelMode !== 'signin');
+  $('resetRequestForm').classList.toggle('hidden', signedIn || authPanelMode !== 'request-reset');
+  $('resetPasswordForm').classList.toggle('hidden', authPanelMode !== 'reset-password');
+  $('verifyEmailPanel').classList.toggle('hidden', signedIn || authPanelMode !== 'verify-email');
+  $('publishAuthPrompt').classList.toggle('hidden', signedIn);
+  $('btnStudioAccount').classList.toggle('hidden', signedIn);
+  $('authorNameLabel').classList.toggle('hidden', !signedIn);
+  $('authorName').classList.toggle('hidden', !signedIn);
+  $('btnAccount').classList.toggle('hidden', signedIn);
+  $('btnUserSettings').classList.toggle('hidden', !signedIn);
+  $('btnOpenAccount').textContent = signedIn ? 'Settings' : 'Sign in or create an account';
+  const profileNameInput = $('profileNameInput');
+  if (profileNameInput && !$('userSettingsDialog').open) profileNameInput.value = currentUser?.name || '';
+  $('settingsCurrentEmail').textContent = currentUser?.email || (signedIn ? 'Unavailable' : '');
+  $('ambientSoundPreference').checked = ambientSoundByDefault;
+}
+
+function updateVerificationResendButton() {
+  const seconds = Math.max(0, Math.ceil((verificationResendAllowedAt - Date.now()) / 1000));
+  const button = $('btnResendVerification');
+  button.disabled = seconds > 0;
+  button.textContent = seconds > 0 ? `Resend link in ${seconds}s` : 'Resend verification link';
+}
+
+function renderStoryOwnerActions() {
+  const actions = $('storyOwnerActions');
+  const isOwner = Boolean(currentUser?.id && loadedStory?.owner_id === currentUser.id);
+  actions.classList.toggle('hidden', !isOwner);
+  $('storyReportsPanel').classList.toggle('hidden', !isOwner);
+  $('btnReportStory').classList.toggle('hidden', !loadedStory?.is_public || isOwner);
+  if (isOwner) {
+    $('toggleStoryVisibility').textContent = loadedStory.is_public ? 'Make story private' : 'Publish story';
+    void loadStoryReports();
+  } else {
+    $('storyReportPanel').classList.add('hidden');
   }
 }
 
-function toPublicStory(row) {
+async function loadStoryReports() {
+  const list = $('storyReportsList');
+  list.replaceChildren();
+  $('storyReportsEmpty').classList.remove('hidden');
+  const backend = clientOrMessage();
+  if (!backend || !loadedStory?.id) return;
+  const { data, error } = await backend.from('story_reports')
+    .select('id,reason,details,created_at')
+    .eq('story_id', loadedStory.id)
+    .order('created_at', { ascending: false });
+  if (error) {
+    $('storyReportsEmpty').textContent = 'Reports could not be loaded right now.';
+    return;
+  }
+  $('storyReportsEmpty').classList.toggle('hidden', Boolean(data?.length));
+  for (const report of data || []) {
+    const item = document.createElement('li');
+    const heading = document.createElement('strong');
+    heading.textContent = `${report.reason[0].toUpperCase()}${report.reason.slice(1)} · ${new Date(report.created_at).toLocaleDateString()}`;
+    const details = document.createElement('p');
+    details.textContent = report.details || 'No additional details.';
+    item.append(heading, details);
+    list.append(item);
+  }
+}
+
+async function toPublicStory(row) {
   const scenes = Array.isArray(row.scenes) ? row.scenes : [];
   const media = Array.isArray(row.media) ? row.media : [];
   const moods = [
@@ -35,7 +129,7 @@ function toPublicStory(row) {
     'linear-gradient(135deg, #36251e, #8c6548 55%, #241a20)',
     'linear-gradient(135deg, #101c2f, #294a5b 55%, #111521)',
   ];
-  const beats = scenes.map((scene, index) => ({
+  const beats = await Promise.all(scenes.map(async (scene, index) => ({
     id: `${row.id}-${index}`,
     chapter: `Scene ${index + 1} / ${scenes.length}`,
     time: `00:${String(index * 12).padStart(2, '0')}`,
@@ -44,17 +138,19 @@ function toPublicStory(row) {
     mood: scene.mood || 'rain',
     quote: scene.quote || '',
     body: scene.body || '',
-    imageData: media[index] || null,
-    bg: media[index] ? `url("${media[index]}")` : moods[index % moods.length],
+    imageData: media[index] ? await getMediaUrl(media[index]) : null,
+    imageAssetId: isMediaAssetId(media[index]) ? media[index] : null,
+    bg: media[index] && !isMediaAssetId(media[index]) ? `url("${media[index]}")` : moods[index % moods.length],
     pins: [],
-  }));
+  })));
   return {
     id: row.id,
     slug: `/story/${row.id}`,
     title: row.title,
     place: row.context || '',
     byline: `${row.author_name || 'EchoZine creator'} · published story`,
-    narrationUrl: row.narration_audio || null,
+    narrationUrl: row.narration_audio ? await getMediaUrl(row.narration_audio) : null,
+    narrationAssetId: isMediaAssetId(row.narration_audio) ? row.narration_audio : null,
     beats,
   };
 }
@@ -76,71 +172,438 @@ async function loadReplies(storyId, story) {
       note: reply.note,
       x: reply.x,
       y: reply.y,
-      audioUrl: reply.audio_data || null,
+      audioUrl: isMediaAssetId(reply.audio_data) ? await getMediaUrl(reply.audio_data) : (reply.audio_data || null),
+      audioAssetId: isMediaAssetId(reply.audio_data) ? reply.audio_data : null,
     });
   }
 }
 
+async function loadMyStories() {
+  const list = $('myStoriesList');
+  list.replaceChildren();
+  $('myStoriesStatus').textContent = 'Loading your stories…';
+  const backend = clientOrMessage();
+  if (!backend || !currentUser?.id) {
+    $('myStoriesStatus').textContent = 'Sign in to see your stories.';
+    return;
+  }
+  const { data, error } = await backend.from('stories')
+    .select('id,title,is_public,created_at')
+    .eq('owner_id', currentUser.id)
+    .order('created_at', { ascending: false });
+  if (error) {
+    $('myStoriesStatus').textContent = 'Your stories could not be loaded. Try again.';
+    return;
+  }
+  if (!data?.length) {
+    $('myStoriesStatus').textContent = 'Your saved stories will appear here.';
+    return;
+  }
+  $('myStoriesStatus').textContent = `${data.length} ${data.length === 1 ? 'story' : 'stories'}`;
+  for (const story of data) {
+    const item = document.createElement('li');
+    const details = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = story.title;
+    const visibility = document.createElement('span');
+    visibility.textContent = story.is_public ? 'Public' : 'Private';
+    details.append(title, visibility);
+    const open = document.createElement('button');
+    open.className = 'ghost-btn';
+    open.type = 'button';
+    open.textContent = 'Open';
+    open.addEventListener('click', () => {
+      const url = new URL('/', window.location.origin);
+      url.searchParams.set('story', story.id);
+      window.location.assign(url.toString());
+    });
+    item.append(details, open);
+    list.append(item);
+  }
+}
+
 export function initPublishing({ getStory, setStory }) {
-  $('authModeToggle').addEventListener('click', () => {
-    signUpMode = !signUpMode;
+  $('publishPublic').addEventListener('change', event => {
+    $('publishStory').textContent = event.currentTarget.checked ? 'Publish publicly' : 'Save privately';
+    $('storyLinkLabel').textContent = event.currentTarget.checked ? 'Your public story link' : 'Your private story link';
+  });
+
+  $('btnUserSettings').addEventListener('click', () => {
+    $('profileStatus').textContent = '';
+    $('userSettingsStatus').textContent = '';
+    $('profileNameInput').value = currentUser?.name || '';
+    $('newEmail').value = '';
+    $('userSettingsDialog').showModal();
+    void loadMyStories();
+  });
+
+  $('ambientSoundPreference').addEventListener('change', event => {
+    ambientSoundByDefault = event.currentTarget.checked;
+    localStorage.setItem('echozine.ambientSoundByDefault', ambientSoundByDefault ? 'on' : 'off');
+    $('userSettingsStatus').textContent = 'Preference saved in this browser.';
+  });
+
+  $('profileNameForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const name = $('profileNameInput').value.trim();
+    if (!name || name.length > 80) {
+      $('profileStatus').textContent = 'Enter a display name up to 80 characters.';
+      return;
+    }
+    const button = $('saveProfileName');
+    button.disabled = true;
+    $('profileStatus').textContent = 'Saving display name…';
+    try {
+      const { error } = await getBackend().auth.updateUser({ name });
+      if (error) throw error;
+      const session = await getBackend().auth.getSession();
+      if (session.error) throw session.error;
+      currentUser = session.data.session?.user || currentUser;
+      if (currentUser && !currentUser.name) currentUser = { ...currentUser, name };
+      renderAuth();
+      if ($('authorName') && !$('authorName').value.trim()) $('authorName').value = name;
+      $('profileStatus').textContent = 'Display name saved.';
+    } catch (error) {
+      $('profileStatus').textContent = error.message || 'Could not save your display name. Try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('changeEmailForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const newEmail = $('newEmail').value.trim();
+    if (!newEmail || newEmail.toLowerCase() === currentUser?.email?.toLowerCase()) {
+      $('userSettingsStatus').textContent = 'Enter a different email address.';
+      return;
+    }
+    const button = $('saveNewEmail');
+    button.disabled = true;
+    $('userSettingsStatus').textContent = 'Requesting an email change…';
+    try {
+      const { error } = await getBackend().auth.changeEmail({
+        newEmail,
+        callbackURL: `${window.location.origin}/`,
+      });
+      if (error) throw error;
+      $('changeEmailForm').reset();
+      $('userSettingsStatus').textContent = 'A confirmation link was sent to your current email address. The new address applies after you confirm it.';
+    } catch (error) {
+      $('userSettingsStatus').textContent = error.message || 'Could not request the email change. Try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('changePasswordForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const currentPassword = $('currentPassword').value;
+    const newPassword = $('newPassword').value;
+    if (newPassword !== $('confirmNewPassword').value) {
+      $('userSettingsStatus').textContent = 'The new passwords do not match.';
+      return;
+    }
+    if (newPassword.length < 9 || newPassword.length > 128) {
+      $('userSettingsStatus').textContent = 'Use a new password between 9 and 128 characters.';
+      return;
+    }
+    const button = $('saveNewPassword');
+    button.disabled = true;
+    $('userSettingsStatus').textContent = 'Changing password…';
+    try {
+      const { error } = await getBackend().auth.changePassword({ currentPassword, newPassword });
+      if (error) throw error;
+      $('changePasswordForm').reset();
+      $('userSettingsStatus').textContent = 'Password changed.';
+    } catch (error) {
+      $('userSettingsStatus').textContent = error.message || 'Could not change your password. Check your current password and try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('authSignInMode').addEventListener('click', () => {
+    signUpMode = false;
+    authPanelMode = 'signin';
     renderAuth();
+  });
+
+  $('authCreateMode').addEventListener('click', () => {
+    signUpMode = true;
+    authPanelMode = 'signin';
+    renderAuth();
+  });
+
+  $('btnForgotPassword').addEventListener('click', () => {
+    signUpMode = false;
+    $('resetEmail').value = $('authEmail').value.trim();
+    authPanelMode = 'request-reset';
+    renderAuth();
+    $('resetEmail').focus();
+  });
+
+  $('btnBackToSignIn').addEventListener('click', () => {
+    authPanelMode = 'signin';
+    renderAuth();
+    $('authEmail').focus();
+  });
+
+  $('btnVerifyBack').addEventListener('click', () => {
+    authPanelMode = 'signin';
+    renderAuth();
+    $('authEmail').focus();
+  });
+
+  $('btnResendVerification').addEventListener('click', async () => {
+    if (Date.now() < verificationResendAllowedAt) return;
+    let backend;
+    try { backend = getBackend(); }
+    catch (error) { setAuthMessage(error.message, 'error'); return; }
+    const email = $('authEmail').value.trim();
+    if (!email) {
+      authPanelMode = 'signin';
+      renderAuth();
+      $('authEmail').focus();
+      setAuthMessage('Enter your email address first.');
+      return;
+    }
+    const button = $('btnResendVerification');
+    button.disabled = true;
+    try {
+      const { error } = await backend.auth.resendVerificationEmail({ email, callbackURL: `${window.location.origin}/` });
+      if (error) throw error;
+      verificationResendAllowedAt = Date.now() + 60000;
+      setAuthMessage(`If ${email} needs verification, a fresh link is on its way.`, 'success');
+      updateVerificationResendButton();
+      clearInterval(verificationResendTimer);
+      verificationResendTimer = setInterval(() => {
+        updateVerificationResendButton();
+        if (Date.now() >= verificationResendAllowedAt) clearInterval(verificationResendTimer);
+      }, 1000);
+    } catch (error) {
+      setAuthMessage(error.message || 'Could not resend the verification link. Try again shortly.', 'error');
+      button.disabled = false;
+    }
   });
 
   $('authForm').addEventListener('submit', async event => {
     event.preventDefault();
-    const backend = clientOrMessage();
-    if (!backend) return;
+    let backend;
+    try { backend = getBackend(); }
+    catch (error) { setAuthMessage(error.message, 'error'); return; }
     const email = $('authEmail').value.trim();
     const password = $('authPassword').value;
     const name = $('authName').value.trim() || email.split('@')[0];
     $('authSubmit').disabled = true;
-    setMessage(signUpMode ? 'Creating your creator account…' : 'Signing you in…');
+    setAuthMessage(signUpMode ? 'Creating your creator account…' : 'Signing you in…');
     try {
       if (signUpMode) {
-        const created = await backend.auth.signUp.email({ email, password, name });
+        const created = await backend.auth.signUp.email({ email, password, name, callbackURL: `${window.location.origin}/` });
         if (created.error) throw created.error;
+        if (!created.data?.session) {
+          signUpMode = false;
+          authPanelMode = 'signin';
+          renderAuth();
+          setAuthMessage(`If this address can be registered, a verification link is on its way to ${email}. Verify it, then sign in.`, 'success');
+          return;
+        }
       }
       const signedIn = await backend.auth.signIn.email({ email, password });
-      if (signedIn.error) throw signedIn.error;
+      if (signedIn.error) {
+        if (signedIn.error.code === 'EMAIL_NOT_VERIFIED') {
+          verificationResendAllowedAt = Date.now() + 60000;
+          authPanelMode = 'verify-email';
+          renderAuth();
+          updateVerificationResendButton();
+          clearInterval(verificationResendTimer);
+          verificationResendTimer = setInterval(() => {
+            updateVerificationResendButton();
+            if (Date.now() >= verificationResendAllowedAt) clearInterval(verificationResendTimer);
+          }, 1000);
+          setAuthMessage(`We sent a verification link to ${email}. Verify your address, return here, and sign in.`, 'info');
+          return;
+        }
+        throw signedIn.error;
+      }
       const session = await backend.auth.getSession();
       if (session.error) throw session.error;
-      currentUser = session.data.session?.user || { email };
+      const user = session.data.session?.user;
+      currentUser = user ? { ...user, email: user.email || email } : null;
+      if (!currentUser) throw new Error('Sign-in did not establish a session.');
       renderAuth();
-      setMessage('You are signed in. Publish a story or leave a scene reply.');
+      renderStoryOwnerActions();
+      $('coverOverlay').classList.add('hidden');
+      $('coverOverlay').classList.remove('account-open');
+      setAuthMessage('You are signed in. You can now save a story or leave a scene reply.');
     } catch (error) {
       const messages = {
         INVALID_EMAIL_OR_PASSWORD: 'That email and password did not match.',
         USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'An account already uses that email. Switch to sign in.',
-        PASSWORD_TOO_SHORT: 'Use a longer password.',
+        PASSWORD_TOO_SHORT: 'Use a password with at least 9 characters.',
       };
-      setMessage(messages[error.code] || 'We could not complete sign-in. Check the details and try again.', 'error');
+      setAuthMessage(messages[error.code] || 'We could not complete sign-in. Check the details and try again.', 'error');
     } finally {
       $('authSubmit').disabled = false;
     }
   });
 
+  $('resetRequestForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    let backend;
+    try { backend = getBackend(); }
+    catch (error) { setAuthMessage(error.message, 'error'); return; }
+    const email = $('resetEmail').value.trim();
+    const redirectTo = new URL('/', window.location.origin);
+    redirectTo.searchParams.set('reset', '1');
+    const button = $('resetRequestForm').querySelector('button[type="submit"]');
+    button.disabled = true;
+    setAuthMessage('Requesting a reset link…');
+    try {
+      const { error } = await backend.auth.requestPasswordReset({ email, redirectTo: redirectTo.toString() });
+      if (error) throw error;
+      setAuthMessage('If an account uses that email, a password reset link is on its way.', 'success');
+    } catch (error) {
+      setAuthMessage(error.message || 'Could not request a reset link. Try again shortly.', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('resetPasswordForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const token = new URLSearchParams(window.location.search).get('token');
+    const password = $('resetNewPassword').value;
+    if (!token) { setAuthMessage('This reset link is missing or expired. Request another one.', 'error'); return; }
+    if (password !== $('resetConfirmPassword').value) { setAuthMessage('The passwords do not match.', 'error'); return; }
+    let backend;
+    try { backend = getBackend(); }
+    catch (error) { setAuthMessage(error.message, 'error'); return; }
+    const button = $('resetPasswordForm').querySelector('button[type="submit"]');
+    button.disabled = true;
+    setAuthMessage('Saving your new password…');
+    try {
+      const { error } = await backend.auth.resetPassword({ token, newPassword: password });
+      if (error) throw error;
+      await backend.auth.signOut();
+      currentUser = null;
+      window.history.replaceState(null, '', '/');
+      $('resetPasswordForm').reset();
+      authPanelMode = 'signin';
+      signUpMode = false;
+      renderAuth();
+      setAuthMessage('Password updated. Sign in with your new password.', 'success');
+    } catch (error) {
+      setAuthMessage(error.message || 'Could not update your password. Request a fresh reset link.', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $('signOut').addEventListener('click', async () => {
+    const button = $('signOut');
+    button.disabled = true;
+    try {
+      const { error } = await getBackend().auth.signOut();
+      if (error) throw error;
+      currentUser = null;
+      authPanelMode = 'signin';
+      signUpMode = false;
+      renderAuth();
+      renderStoryOwnerActions();
+      $('userSettingsDialog').close();
+      const onLanding = !$('coverOverlay').classList.contains('hidden');
+      $(onLanding ? 'btnOpenAccount' : 'btnAccount').focus();
+      setAuthMessage('Signed out. Public stories remain available to read.');
+    } catch {
+      $('profileStatus').textContent = 'Could not sign out. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('btnReportStory').addEventListener('click', () => {
+    const story = getStory();
+    if (!loadedStory?.is_public || !story?.id || story.id !== loadedStory.id) {
+      setReportMessage('Only a published story can be reported.', 'error');
+      return;
+    }
+    if (!currentUser) {
+      setAuthMessage('Sign in to report a story.', 'info');
+      window.EchoZineOpenAccount?.();
+      return;
+    }
+    $('storyReportPanel').classList.remove('hidden');
+    $('reportReason').focus();
+  });
+
+  $('btnCancelReport').addEventListener('click', () => {
+    $('storyReportPanel').classList.add('hidden');
+    $('storyReportForm').reset();
+    setReportMessage('');
+  });
+
+  $('storyReportForm').addEventListener('submit', async event => {
+    event.preventDefault();
     const backend = clientOrMessage();
-    if (!backend) return;
-    const { error } = await backend.auth.signOut();
-    if (error) { setMessage('Could not sign out. Please try again.', 'error'); return; }
-    currentUser = null;
-    renderAuth();
-    setMessage('Signed out. Public stories remain available to read.');
+    const story = getStory();
+    if (!backend || !currentUser || !loadedStory?.is_public || story?.id !== loadedStory.id) {
+      setReportMessage('Sign in and open a published story before reporting it.', 'error');
+      return;
+    }
+    const button = $('storyReportForm').querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const { error } = await backend.from('story_reports').insert({
+        story_id: loadedStory.id,
+        reason: $('reportReason').value,
+        details: $('reportDetails').value.trim(),
+      });
+      if (error) {
+        if (error.code === '23505' || error.code === 'WRITE_CONFLICT') {
+          setReportMessage('You have already reported this story.', 'error');
+        } else {
+          setReportMessage('Your report could not be saved. Please try again.', 'error');
+        }
+        return;
+      }
+      $('storyReportForm').reset();
+      setReportMessage('Your report was sent to the story owner.', 'success');
+    } catch {
+      setReportMessage('Your report could not be saved right now. Please try again.', 'error');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   $('publishStory').addEventListener('click', async () => {
     const backend = clientOrMessage();
     if (!backend) return;
-    if (!currentUser) { setMessage('Sign in before publishing your story.', 'error'); return; }
+    if (!currentUser) { setMessage('Sign in to save your story.', 'error'); return; }
     const story = getStory();
     if (!story?.beats?.length) { setMessage('Create a story preview first.', 'error'); return; }
-    const media = story.beats.map(beat => beat.imageData || null);
-    const narration = story.narrationData || null;
-    const mediaSize = media.reduce((total, image) => total + (image?.length || 0), narration?.length || 0);
-    if (mediaSize > 800000) {
-      setMessage('This story is too large to publish. Use fewer or smaller photos and a shorter narration.', 'error');
+    const uploadedMediaIds = [];
+    const media = [];
+    let narration = null;
+    $('publishStory').disabled = true;
+    setMessage('Getting your story ready…');
+    try {
+      for (const beat of story.beats) {
+        if (beat.imageAssetId) media.push(beat.imageAssetId);
+        else if (beat.imageData?.startsWith('data:')) {
+          const id = await uploadMedia(beat.imageData);
+          uploadedMediaIds.push(id);
+          media.push(id);
+        } else media.push(null);
+      }
+      if (story.narrationAssetId) narration = story.narrationAssetId;
+      else if (story.narrationData?.startsWith('data:')) {
+        narration = await uploadMedia(story.narrationData);
+        uploadedMediaIds.push(narration);
+      }
+    } catch (error) {
+      await Promise.allSettled(uploadedMediaIds.map(deleteMedia));
+      $('publishStory').disabled = false;
+      setMessage(error.message || 'Could not upload story media.', 'error');
       return;
     }
     const payload = {
@@ -157,24 +620,29 @@ export function initPublishing({ getStory, setStory }) {
       })),
       media,
       narration_audio: narration,
-      is_public: true,
+      is_public: $('publishPublic').checked,
     };
-    $('publishStory').disabled = true;
-    setMessage('Publishing your story…');
+    setMessage('Saving your story…');
     try {
       const { data, error } = await backend.from('stories').insert(payload).select('id,title').single();
       if (error) throw error;
       const published = { ...story, id: data.id, byline: `${payload.author_name} · published story` };
       setStory(published);
+      loadedStory = { id: data.id, owner_id: currentUser.id, is_public: payload.is_public, media, narration_audio: narration };
+      renderStoryOwnerActions();
       const link = new URL(window.location.href);
       link.searchParams.set('story', data.id);
       $('storyLink').value = link.toString();
       $('storyLinkPanel').classList.remove('hidden');
-      setMessage('Your story is live. Copy the link to share it.');
+      $('storyLinkLabel').textContent = payload.is_public ? 'Your public story link' : 'Your private story link';
+      setMessage(payload.is_public
+        ? 'Your story is public. Anyone with the link can read it.'
+        : 'Your story is saved privately. Only you can open it while signed in.');
     } catch (error) {
+      await Promise.allSettled(uploadedMediaIds.map(deleteMedia));
       setMessage(error.code === '42501' || error.code === 'WRITE_CONFLICT'
-        ? 'The story could not be published with this account. Please sign in again.'
-        : 'Your story could not be published right now. Your local preview is still here.', 'error');
+        ? 'Your story could not be saved with this account. Please sign in again.'
+        : 'Your story could not be saved right now. Your preview is still here.', 'error');
     } finally {
       $('publishStory').disabled = false;
     }
@@ -190,60 +658,130 @@ export function initPublishing({ getStory, setStory }) {
     }
   });
 
+  $('toggleStoryVisibility').addEventListener('click', async () => {
+    const backend = clientOrMessage();
+    if (!backend || !loadedStory || !currentUser) return;
+    const nextVisibility = !loadedStory.is_public;
+    $('toggleStoryVisibility').disabled = true;
+    setMessage(nextVisibility ? 'Making your story public…' : 'Making your story private…');
+    try {
+      const { error } = await backend.from('stories')
+        .update({ is_public: nextVisibility }).eq('id', loadedStory.id).select('id').single();
+      if (error) throw error;
+      loadedStory.is_public = nextVisibility;
+      renderStoryOwnerActions();
+      $('storyLinkLabel').textContent = nextVisibility ? 'Your public story link' : 'Your private story link';
+      setMessage(nextVisibility ? 'Your story is public again.' : 'Your story is private. Its share link no longer opens for readers.');
+    } catch {
+      setMessage('Could not update story visibility. Please try again.', 'error');
+    } finally {
+      $('toggleStoryVisibility').disabled = false;
+    }
+  });
+
+  $('deleteStory').addEventListener('click', async () => {
+    const backend = clientOrMessage();
+    if (!backend || !loadedStory || !currentUser) return;
+    if (!window.confirm('Delete this story and its scene replies? This cannot be undone.')) return;
+    $('deleteStory').disabled = true;
+    setMessage('Deleting your story…');
+    try {
+      await deleteStoryWithMedia(loadedStory.id);
+      loadedStory = null;
+      $('storyOwnerActions').classList.add('hidden');
+      $('storyLinkPanel').classList.add('hidden');
+      setMessage('Your story, replies, and stored media were deleted.');
+    } catch (error) {
+      const latest = await backend.from('stories').select('is_public').eq('id', loadedStory.id).maybeSingle();
+      if (latest.data) loadedStory.is_public = latest.data.is_public;
+      renderStoryOwnerActions();
+      setMessage(error.message || 'Could not delete the story. Please try again.', 'error');
+      $('deleteStory').disabled = false;
+    }
+  });
+
   window.EchoZineSaveReply = async reply => {
     const backend = clientOrMessage();
     const story = getStory();
     if (!backend || !story?.id) return { ok: false, message: 'Open a published story and sign in to leave a lasting reply.' };
     if (!currentUser) return { ok: false, message: 'Sign in to attach a reply to this story.' };
-    const { data, error } = await backend.from('story_replies').insert({
-      story_id: story.id,
-      author_name: reply.author.slice(0, 80),
-      scene_index: reply.sceneIndex,
-      note: reply.note.slice(0, 240),
-      x: Math.round(reply.x),
-      y: Math.round(reply.y),
-      audio_data: reply.audioData || null,
-    }).select('id').single();
-    if (error) return { ok: false, message: 'Could not save that scene reply. Please try again.' };
-    setMessage('Your reply is now attached to this scene.');
-    return { ok: true, id: data.id };
+    let audioAssetId = null;
+    try {
+      if (reply.audioData?.startsWith('data:')) audioAssetId = await uploadMedia(reply.audioData);
+      const { data, error } = await backend.from('story_replies').insert({
+        story_id: story.id,
+        author_name: reply.author.slice(0, 80),
+        scene_index: reply.sceneIndex,
+        note: reply.note.slice(0, 240),
+        x: Math.round(reply.x),
+        y: Math.round(reply.y),
+        audio_data: audioAssetId,
+      }).select('id').single();
+      if (error) throw error;
+      setMessage('Your reply is now attached to this scene.');
+      return { ok: true, id: data.id, audioAssetId };
+    } catch {
+      if (audioAssetId) await deleteMedia(audioAssetId).catch(() => {});
+      return { ok: false, message: 'Could not save that scene reply. Please try again.' };
+    }
   };
 
-  $('authStatus').textContent = 'Connect to EchoZine to publish and respond.';
+  const redirectParams = new URLSearchParams(window.location.search);
+  const hasResetToken = Boolean(redirectParams.get('token'));
+  const emailVerificationRedirect = redirectParams.has('code');
+  if (hasResetToken) {
+    authPanelMode = 'reset-password';
+    $('coverOverlay').classList.remove('hidden');
+    $('coverOverlay').classList.add('account-open');
+    $('coverAuthPanel').classList.remove('hidden');
+  }
+  $('authStatus').textContent = hasResetToken
+    ? 'Choose a new password for your EchoZine account.'
+    : 'Create an account or sign in to save a story or reply.';
   renderAuth();
   const backend = clientOrMessage();
   if (!backend) return;
 
-  $('authForm').classList.remove('hidden');
-  $('signedInPanel').classList.add('hidden');
-
-  backend.auth.getSession().then(({ data, error }) => {
-    if (error) { setMessage('Sign in is temporarily unavailable.', 'error'); return; }
+  const sessionPromise = backend.auth.getSession();
+  sessionPromise.then(({ data, error }) => {
+    if (error) { setAuthMessage('Sign in is temporarily unavailable.', 'error'); return; }
     currentUser = data.session?.user || null;
     renderAuth();
-  }).catch(() => setMessage('Sign in is temporarily unavailable.', 'error'));
+    renderStoryOwnerActions();
+    if (currentUser && !hasResetToken) {
+      $('coverOverlay').classList.add('hidden');
+      $('coverOverlay').classList.remove('account-open');
+      $('coverAuthPanel').classList.add('hidden');
+    }
+    if (emailVerificationRedirect && currentUser) {
+      setAuthMessage('Email verified. You are signed in.', 'success');
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('code');
+      window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+    }
+  }).catch(() => setAuthMessage('Sign in is temporarily unavailable.', 'error'));
 
   const sharedId = new URLSearchParams(window.location.search).get('story');
-  const storyId = sharedId || DEMO_ID;
-  backend.from('stories').select('id,author_name,title,context,story_text,scenes,media,narration_audio,is_public')
-    .eq('id', storyId).maybeSingle()
-    .then(async ({ data, error }) => {
-      if (error) { setMessage('Could not load this story. Refresh the page or try again later.', 'error'); return; }
-      if (!data?.is_public && !currentUser) {
-        setMessage('This story is private or unavailable.', 'error');
-        return;
-      }
-      if (!data) {
-        if (sharedId) setMessage('That story link is unavailable.', 'error');
-        return;
-      }
-      const story = toPublicStory(data);
-      await loadReplies(data.id, story);
-      setStory(story);
-      if (sharedId) {
-        $('coverOverlay').classList.add('hidden');
-        $('storyLink').value = window.location.href;
-        $('storyLinkPanel').classList.remove('hidden');
-      }
-    }).catch(() => setMessage('Could not load this story. Refresh the page or try again later.', 'error'));
+  if (!sharedId) return;
+  const storyId = sharedId;
+  sessionPromise.then(async () => {
+    const { data, error } = await backend.from('stories').select('id,owner_id,author_name,title,context,story_text,scenes,media,narration_audio,is_public')
+      .eq('id', storyId).maybeSingle();
+    if (error) {
+      showUnavailableStory('We could not open this story. Try the link again in a moment.');
+      return;
+    }
+    if (!data || (!data.is_public && !currentUser)) {
+      showUnavailableStory('This story is private or unavailable. Ask its creator for a public link, or start a story of your own.');
+      return;
+    }
+    const story = await toPublicStory(data);
+    loadedStory = data;
+    renderStoryOwnerActions();
+    await loadReplies(data.id, story);
+    setStory(story);
+    $('coverOverlay').classList.add('hidden');
+    $('storyLink').value = window.location.href;
+    $('storyLinkPanel').classList.remove('hidden');
+  }).catch(() => showUnavailableStory('We could not open this story. Try the link again in a moment.'));
 }
