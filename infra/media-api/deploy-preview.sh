@@ -3,20 +3,22 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")/../.." && pwd)"
 template="$project_dir/infra/media-api/template.yaml"
-stack_name="echozine-media-preview"
+stack_name="echozine-media-echozine-preview"
+bucket_name="echozine-media-echozine-preview-049637491884-us-east-2"
 region="us-east-2"
 export AWS_STS_REGIONAL_ENDPOINTS=legacy
 
 deployment_id="${ECHOZINE_PREVIEW_DEPLOYMENT_ID:-}"
 if [[ -z "$deployment_id" ]]; then
-  deployment_id="$(aws amplifygen3 deployment list --app echozine-proto --env preview --region "$region" \
+  deployment_id="$(aws amplifygen3 deployment list --app echozine --env preview --region "$region" \
     --query 'deployments[0].DeploymentId' --output text)"
 fi
-backend_url="$(aws amplifygen3 deployment get --app echozine-proto --id "$deployment_id" --region "$region" \
+backend_url="$(aws amplifygen3 deployment get --app echozine --id "$deployment_id" --env preview --region "$region" \
   --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_URL'].Value | [0]" --output text)"
-publishable_key="$(aws amplifygen3 deployment get --app echozine-proto --id "$deployment_id" --region "$region" \
+publishable_key="$(aws amplifygen3 deployment get --app echozine --id "$deployment_id" --env preview --region "$region" \
   --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_PUBLISHABLE_KEY'].Value | [0]" --output text)"
-allowed_origin="${ECHOZINE_ALLOWED_ORIGIN:-https://preview-sn6u--echozine-proto.amplify.app}"
+preview_url="$(aws amplifygen3 env get --app echozine --env preview --region "$region" --query Url --output text)"
+allowed_origin="${ECHOZINE_ALLOWED_ORIGIN:-${preview_url%/}}"
 if [[ ! "$allowed_origin" =~ ^https://[^/]+$ ]]; then
   echo "ECHOZINE_ALLOWED_ORIGIN must be one HTTPS origin with no path." >&2
   exit 1
@@ -34,7 +36,7 @@ NPM_CONFIG_CACHE="${TMPDIR:-/tmp}/echozine-media-npm-cache" \
     --capabilities CAPABILITY_IAM \
     --no-confirm-changeset \
     --no-fail-on-empty-changeset \
-    --parameter-overrides "BackendUrl=$backend_url" "PublishableKey=$publishable_key" "AllowedOrigin=$allowed_origin"
+    --parameter-overrides "BackendUrl=$backend_url" "PublishableKey=$publishable_key" "AllowedOrigin=$allowed_origin" "BucketName=$bucket_name"
 
 media_api_url="$(aws cloudformation describe-stacks \
   --stack-name "$stack_name" \
@@ -43,7 +45,7 @@ media_api_url="$(aws cloudformation describe-stacks \
   --output text)"
 
 aws amplifygen3 var set VITE_ECHOZINE_MEDIA_API_URL "$media_api_url" \
-  --app echozine-proto \
+  --app echozine \
   --env preview \
   --region "$region"
-aws amplifygen3 deploy --app echozine-proto --env preview --region "$region" --logs
+aws amplifygen3 deploy --app echozine --env preview --region "$region" --logs

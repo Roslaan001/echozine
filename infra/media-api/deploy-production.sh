@@ -3,14 +3,14 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")/../.." && pwd)"
 template="$project_dir/infra/media-api/template.yaml"
-stack_name="echozine-media-production"
+stack_name="echozine-media-echozine-production"
 region="us-east-2"
-bucket_name="echozine-media-production-049637491884-us-east-2"
+bucket_name="echozine-media-echozine-production-049637491884-us-east-2"
 export AWS_STS_REGIONAL_ENDPOINTS=legacy
 
 deployment_id="${ECHOZINE_PRODUCTION_DEPLOYMENT_ID:-}"
 if [[ -z "$deployment_id" ]]; then
-  deployment_id="$(aws amplifygen3 deployment list --app echozine-proto --env production --region "$region" \
+  deployment_id="$(aws amplifygen3 deployment list --app echozine --env production --region "$region" \
     --query 'deployments[0].DeploymentId' --output text)"
 fi
 if [[ -z "$deployment_id" || "$deployment_id" == None ]]; then
@@ -18,11 +18,12 @@ if [[ -z "$deployment_id" || "$deployment_id" == None ]]; then
   exit 1
 fi
 
-backend_url="$(aws amplifygen3 deployment get --app echozine-proto --id "$deployment_id" --env production --region "$region" \
+backend_url="$(aws amplifygen3 deployment get --app echozine --id "$deployment_id" --env production --region "$region" \
   --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_URL'].Value | [0]" --output text)"
-publishable_key="$(aws amplifygen3 deployment get --app echozine-proto --id "$deployment_id" --env production --region "$region" \
+publishable_key="$(aws amplifygen3 deployment get --app echozine --id "$deployment_id" --env production --region "$region" \
   --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_PUBLISHABLE_KEY'].Value | [0]" --output text)"
-allowed_origin="${ECHOZINE_PRODUCTION_ORIGIN:-https://echozine-proto.amplify.app}"
+production_url="$(aws amplifygen3 env get --app echozine --env production --region "$region" --query Url --output text)"
+allowed_origin="${ECHOZINE_PRODUCTION_ORIGIN:-${production_url%/}}"
 if [[ ! "$allowed_origin" =~ ^https://[^/]+$ ]]; then
   echo "ECHOZINE_PRODUCTION_ORIGIN must be one HTTPS origin with no path." >&2
   exit 1
@@ -49,7 +50,7 @@ media_api_url="$(aws cloudformation describe-stacks \
   --output text)"
 
 aws amplifygen3 var set VITE_ECHOZINE_MEDIA_API_URL "$media_api_url" \
-  --app echozine-proto \
+  --app echozine \
   --env production \
   --region "$region"
-aws amplifygen3 deploy --app echozine-proto --env production --region "$region" --logs
+aws amplifygen3 deploy --app echozine --env production --region "$region" --logs
