@@ -10,7 +10,8 @@ Photos and voice memos often live in separate apps. Turning them into a story pe
 
 ## Try EchoZine
 
-- **Live preview:** [echozine-proto on AWS Amplify](https://preview-sn6u--echozine-proto.amplify.app)
+- **Production:** [echozine-proto](https://echozine-proto.amplify.app)
+- **Preview:** [echozine-proto preview](https://preview-sn6u--echozine-proto.amplify.app)
 - **Source:** [github.com/Roslaan001/echozine](https://github.com/Roslaan001/echozine)
 
 The app starts without prefilled stories. Use stories, images, and recordings you have permission to share.
@@ -39,6 +40,8 @@ The AWS Agent Toolkit Amplify skill was installed and used to guide the Amplify 
 Each image, narration, or scene-reply voice note upload is limited to 10 MB. The app stores media asset IDs in PostgreSQL and keeps the objects in a private S3 bucket; the media API issues short-lived upload and playback URLs. Recorded narration and reply voice notes are limited to about 20 seconds. Story deletion first makes the story private, then removes attached S3 objects and metadata before deleting the story and replies.
 
 To provision the preview bucket and presigning API, then deploy the frontend and media-table migration to the Amplify preview environment, run `infra/media-api/deploy-preview.sh` with AWS credentials for the EchoZine account. The script deploys the API and S3 bucket in `us-east-2`, sets the preview API URL, and deploys the app. It limits browser access to the EchoZine preview origin. Set `ECHOZINE_ALLOWED_ORIGIN` to an exact HTTPS origin when using another host.
+
+For the first production release, deploy the Amplify production environment, then run `infra/media-api/deploy-production.sh` with AWS credentials for the EchoZine account. It provisions a separate private media bucket and API, allows the production origin, and redeploys production with the API URL. Later production updates can use the same script.
 
 ## Run locally
 
