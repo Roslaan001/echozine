@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 let signUpMode = false;
 let currentUser = null;
 let isModerator = false;
+let moderationRefreshTimer = null;
 let loadedStory = null;
 let authPanelMode = 'signin';
 let ambientSoundByDefault = localStorage.getItem('echozine.ambientSoundByDefault') !== 'off';
@@ -74,6 +75,12 @@ function renderAuth() {
   $('settingsCurrentEmail').textContent = currentUser?.email || (signedIn ? 'Unavailable' : '');
   $('ambientSoundPreference').checked = ambientSoundByDefault;
   $('moderationSection').classList.toggle('hidden', !signedIn || !isModerator);
+  if (!signedIn) {
+    $('moderationBadge').classList.add('hidden');
+    $('moderationBadge').textContent = '0';
+    if (moderationRefreshTimer) clearInterval(moderationRefreshTimer);
+    moderationRefreshTimer = null;
+  }
 }
 
 async function refreshModeratorAccess() {
@@ -92,7 +99,14 @@ async function refreshModeratorAccess() {
     isModerator = false;
   }
   renderAuth();
-  if (isModerator && $('userSettingsDialog').open) void loadModerationQueue();
+  if (isModerator) {
+    void loadModerationQueue();
+    if (!moderationRefreshTimer) {
+      moderationRefreshTimer = setInterval(() => {
+        if (currentUser && isModerator) void loadModerationQueue();
+      }, 60_000);
+    }
+  }
 }
 
 async function loadModerationQueue() {
@@ -107,6 +121,13 @@ async function loadModerationQueue() {
     $('moderationStatus').textContent = 'Reports could not be loaded. Try again shortly.';
     return;
   }
+  const badge = $('moderationBadge');
+  const openCount = data?.length || 0;
+  badge.textContent = String(openCount);
+  badge.classList.toggle('hidden', openCount === 0);
+  $('btnUserSettings').setAttribute('aria-label', openCount
+    ? `Settings, ${openCount} open story report${openCount === 1 ? '' : 's'}`
+    : 'Settings');
   $('moderationStatus').textContent = data?.length ? `${data.length} open report${data.length === 1 ? '' : 's'}` : 'No open reports.';
   for (const report of data || []) {
     const item = document.createElement('li');
@@ -417,16 +438,13 @@ export function initPublishing({ getStory, setStory }) {
     }
     const button = $('deleteAccountButton');
     button.disabled = true;
-    $('userSettingsStatus').textContent = 'Deleting your account and content…';
+    $('userSettingsStatus').textContent = 'Requesting a confirmation email…';
     try {
       const result = await removeAccount($('deleteAccountPassword').value);
-      localStorage.removeItem('echozine.ambientSoundByDefault');
-      currentUser = null;
-      isModerator = false;
-      $('userSettingsDialog').close();
-      if (!result.mediaCleanupComplete) setAuthMessage('Your account was deleted. Some uploaded media cleanup is still pending.', 'info');
-      else setAuthMessage('Your EchoZine account and content were deleted.', 'success');
-      window.location.assign('/');
+      $('deleteAccountForm').reset();
+      $('userSettingsStatus').textContent = result.confirmationSent
+        ? 'Check your email and open the confirmation link to complete deletion. Your account remains active until you confirm. Uploaded media cleanup may take longer.'
+        : 'A confirmation email was sent. Open its link to complete account deletion.';
     } catch (error) {
       $('userSettingsStatus').textContent = error.message || 'Could not delete your account. Your account is still active.';
     } finally {

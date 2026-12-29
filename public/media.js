@@ -89,15 +89,13 @@ export async function deleteStoryWithMedia(storyId) {
 }
 
 export async function deleteAccount(password) {
-  const base = requireMediaApi();
-  const token = await sessionToken();
-  const response = await fetch(`${base}/account`, {
-    method: 'DELETE',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ password }),
+  const backend = getBackend();
+  const { data, error } = await backend.auth.getSession();
+  if (error || !data?.session) throw new Error('Sign in again before requesting account deletion.');
+  const result = await backend.auth.$fetch('/delete-user', {
+    method: 'POST',
+    body: { password },
   });
-  let result = {};
-  try { result = await response.json(); } catch { /* Use the fallback below. */ }
-  if (!response.ok) throw new Error(result.error || 'Could not delete your account. Try again.');
-  return result;
+  if (!result?.success) throw new Error('Could not request account deletion. Try again.');
+  return { confirmationSent: true };
 }

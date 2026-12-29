@@ -18,7 +18,9 @@
       <button id="btnViewReader" class="nav-btn active">Place Stories</button>
       <button id="btnViewStudio" class="nav-btn">Story Studio</button>
       <button id="btnAccount" class="nav-btn" type="button">Sign in</button>
-      <button id="btnUserSettings" class="nav-btn hidden" type="button" aria-haspopup="dialog">Settings</button>
+      <button id="btnUserSettings" class="nav-btn hidden" type="button" aria-haspopup="dialog">
+        Settings <span id="moderationBadge" class="nav-badge hidden" aria-label="open story reports">0</span>
+      </button>
       <button id="btnSoundToggle" class="icon-btn" title="Toggle Ambient Sound">🔇 Sound Off</button>
     </nav>
   </header>
@@ -134,7 +136,7 @@
     </section>
     <section class="settings-section danger-zone" aria-labelledby="deleteAccountHeading">
       <h3 id="deleteAccountHeading">Delete account</h3>
-      <p class="settings-help">Permanently removes your account, stories, replies, and uploaded media. This cannot be undone.</p>
+      <p class="settings-help">EchoZine emails a confirmation link before deleting your account, stories, and replies. Your account stays active until you confirm. Uploaded media cleanup is handled separately and may take longer.</p>
       <form id="deleteAccountForm" class="settings-form">
         <label class="field-label" for="deleteAccountPassword">Current password</label>
         <input id="deleteAccountPassword" class="text-input" type="password" autocomplete="current-password" required />
@@ -145,6 +147,7 @@
     </section>
     <section id="moderationSection" class="settings-section hidden" aria-labelledby="moderationHeading">
       <h3 id="moderationHeading">Story reports</h3>
+      <p class="settings-help">Open reports appear here. The queue refreshes while you are signed in with EchoZine open. Email alerts are not enabled, so check this queue regularly.</p>
       <p id="moderationStatus" class="settings-help" aria-live="polite">Loading reports…</p>
       <ul id="moderationQueue" class="story-reports-list"></ul>
     </section>

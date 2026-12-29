@@ -70,6 +70,7 @@ body {
 
 .nav-btn { background: transparent; color: var(--muted); padding: 7px 14px; }
 .nav-btn.active, .nav-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+.nav-badge { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; margin-left: 5px; padding: 0 0.3rem; border-radius: 999px; background: #f97316; color: #111827; font-size: 0.7rem; font-weight: 800; line-height: 1; }
 
 .icon-btn { background: rgba(255, 255, 255, 0.08); color: var(--text); padding: 7px 14px; border: 1px solid var(--panel-border); }
 .primary-btn { background: linear-gradient(135deg, #f59e0b, #f97316); color: #0b0d12; padding: 11px 20px; }
