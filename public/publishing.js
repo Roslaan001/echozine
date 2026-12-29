@@ -443,7 +443,7 @@ export function initPublishing({ getStory, setStory }) {
       const result = await removeAccount($('deleteAccountPassword').value);
       $('deleteAccountForm').reset();
       $('userSettingsStatus').textContent = result.confirmationSent
-        ? 'Check your email and open the confirmation link to complete deletion. Your account remains active until you confirm. Uploaded media cleanup may take longer.'
+        ? 'Check your email and open the confirmation link to complete deletion. Your account remains active until you confirm. Email support separately to request uploaded-media removal.'
         : 'A confirmation email was sent. Open its link to complete account deletion.';
     } catch (error) {
       $('userSettingsStatus').textContent = error.message || 'Could not delete your account. Your account is still active.';
