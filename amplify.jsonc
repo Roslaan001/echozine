@@ -16,6 +16,11 @@
         "minPasswordLength": 9,
         "maxPasswordLength": 128,
         "requireEmailVerification": true
+      },
+      "user": {
+        "deleteUser": {
+          "enabled": true
+        }
       }
     }
   }

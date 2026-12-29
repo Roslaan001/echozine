@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DeleteObjectCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 
@@ -49,6 +49,63 @@ async function dataApi(path, { method = 'GET', token, body, prefer, range } = {}
 export async function handler(event) {
   const route = event.routeKey;
   try {
+    if (route === 'DELETE /account') {
+      const token = bearer(event);
+      const ownerId = token ? subject(token) : null;
+      if (!token || !ownerId) return reply(401, { error: 'Sign in is required.' });
+      let input;
+      try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
+      if (typeof input.password !== 'string' || input.password.length < 1 || input.password.length > 128) {
+        return reply(400, { error: 'Enter your current password to confirm account deletion.' });
+      }
+
+      const assets = [];
+      let offset = 0;
+      while (true) {
+        const found = await dataApi(
+          `media_assets?owner_id=eq.${encodeURIComponent(ownerId)}&select=object_key&limit=1000`,
+          { token, range: `${offset}-${offset + 999}` },
+        );
+        if (!found.response.ok || !Array.isArray(found.data)) return reply(500, { error: 'Could not prepare account data cleanup.' });
+        assets.push(...found.data);
+        if (found.data.length < 1000) break;
+        offset += 1000;
+      }
+
+      const deleted = await fetch(`${backendUrl}/auth/delete-user`, {
+        method: 'POST',
+        headers: {
+          apikey: publishableKey,
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ password: input.password }),
+      });
+      if (!deleted.ok) {
+        let errorCode = '';
+        try { errorCode = (await deleted.json()).code || ''; } catch { /* Keep a safe fallback. */ }
+        const message = errorCode === 'INVALID_PASSWORD'
+          ? 'That password did not match. Your account is still active.'
+          : 'Account deletion is unavailable right now. Your account is still active.';
+        return reply(errorCode === 'INVALID_PASSWORD' ? 401 : 503, { error: message });
+      }
+
+      let cleanupComplete = true;
+      for (let start = 0; start < assets.length; start += 1000) {
+        try {
+          const result = await s3.send(new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: { Objects: assets.slice(start, start + 1000).map(asset => ({ Key: asset.object_key })), Quiet: true },
+          }));
+          if (result.Errors?.length) cleanupComplete = false;
+        } catch {
+          cleanupComplete = false;
+        }
+      }
+      if (!cleanupComplete) console.error('Account deleted but some media cleanup failed.');
+      return reply(200, { deleted: true, mediaCleanupComplete: cleanupComplete });
+    }
+
     if (route === 'POST /uploads') {
       const token = bearer(event);
       if (!token || !subject(token)) return reply(401, { error: 'Sign in is required.' });

@@ -87,3 +87,17 @@ export async function deleteStoryWithMedia(storyId) {
     throw new Error(message);
   }
 }
+
+export async function deleteAccount(password) {
+  const base = requireMediaApi();
+  const token = await sessionToken();
+  const response = await fetch(`${base}/account`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ password }),
+  });
+  let result = {};
+  try { result = await response.json(); } catch { /* Use the fallback below. */ }
+  if (!response.ok) throw new Error(result.error || 'Could not delete your account. Try again.');
+  return result;
+}

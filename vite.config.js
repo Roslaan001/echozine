@@ -9,5 +9,12 @@ export default defineConfig({
   build: {
     outDir: '../dist',
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        index: 'index.html',
+        privacy: 'privacy.html',
+        terms: 'terms.html',
+      },
+    },
   },
 });

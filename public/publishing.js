@@ -1,9 +1,10 @@
 import { getBackend } from './backend-client.js';
-import { deleteMedia, deleteStoryWithMedia, getMediaUrl, isMediaAssetId, uploadMedia } from './media.js';
+import { deleteAccount as removeAccount, deleteMedia, deleteStoryWithMedia, getMediaUrl, isMediaAssetId, uploadMedia } from './media.js';
 
 const $ = id => document.getElementById(id);
 let signUpMode = false;
 let currentUser = null;
+let isModerator = false;
 let loadedStory = null;
 let authPanelMode = 'signin';
 let ambientSoundByDefault = localStorage.getItem('echozine.ambientSoundByDefault') !== 'off';
@@ -72,6 +73,87 @@ function renderAuth() {
   if (profileNameInput && !$('userSettingsDialog').open) profileNameInput.value = currentUser?.name || '';
   $('settingsCurrentEmail').textContent = currentUser?.email || (signedIn ? 'Unavailable' : '');
   $('ambientSoundPreference').checked = ambientSoundByDefault;
+  $('moderationSection').classList.toggle('hidden', !signedIn || !isModerator);
+}
+
+async function refreshModeratorAccess() {
+  isModerator = false;
+  const userId = currentUser?.id;
+  if (!userId) {
+    $('moderationSection').classList.add('hidden');
+    return;
+  }
+  try {
+    const { data, error } = await getBackend().from('platform_moderators')
+      .select('user_id').eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    isModerator = Boolean(data?.user_id && currentUser?.id === userId);
+  } catch {
+    isModerator = false;
+  }
+  renderAuth();
+  if (isModerator && $('userSettingsDialog').open) void loadModerationQueue();
+}
+
+async function loadModerationQueue() {
+  if (!isModerator) return;
+  const list = $('moderationQueue');
+  list.replaceChildren();
+  $('moderationStatus').textContent = 'Loading open reports…';
+  const { data, error } = await getBackend().from('story_reports')
+    .select('id,story_id,reason,details,created_at,status')
+    .eq('status', 'open').order('created_at', { ascending: true });
+  if (error) {
+    $('moderationStatus').textContent = 'Reports could not be loaded. Try again shortly.';
+    return;
+  }
+  $('moderationStatus').textContent = data?.length ? `${data.length} open report${data.length === 1 ? '' : 's'}` : 'No open reports.';
+  for (const report of data || []) {
+    const item = document.createElement('li');
+    item.className = 'moderation-item';
+    const heading = document.createElement('strong');
+    heading.textContent = `${report.reason[0].toUpperCase()}${report.reason.slice(1)} · ${new Date(report.created_at).toLocaleString()}`;
+    const details = document.createElement('p');
+    details.textContent = report.details || 'No additional details.';
+    const story = document.createElement('p');
+    story.textContent = `Story ${report.story_id}`;
+    const actions = document.createElement('div');
+    actions.className = 'moderation-actions';
+    const reviewButton = document.createElement('button');
+    reviewButton.type = 'button';
+    reviewButton.className = 'ghost-btn';
+    reviewButton.textContent = 'Mark reviewed';
+    reviewButton.addEventListener('click', () => void updateModerationReport(report, 'reviewed'));
+    const hideButton = document.createElement('button');
+    hideButton.type = 'button';
+    hideButton.className = 'danger-btn';
+    hideButton.textContent = 'Make story private';
+    hideButton.addEventListener('click', () => void updateModerationReport(report, 'actioned'));
+    actions.append(reviewButton, hideButton);
+    item.append(heading, details, story, actions);
+    list.append(item);
+  }
+}
+
+async function updateModerationReport(report, status) {
+  const backend = getBackend();
+  if (status === 'actioned') {
+    const { error } = await backend.from('stories').update({ is_public: false }).eq('id', report.story_id);
+    if (error) {
+      $('moderationStatus').textContent = 'The story could not be made private. Try again.';
+      return;
+    }
+  }
+  const { error } = await backend.from('story_reports').update({
+    status,
+    reviewed_at: new Date().toISOString(),
+    reviewed_by: currentUser.id,
+  }).eq('id', report.id);
+  if (error) {
+    $('moderationStatus').textContent = 'The story action succeeded, but the report status could not be saved.';
+    return;
+  }
+  await loadModerationQueue();
 }
 
 function updateVerificationResendButton() {
@@ -102,7 +184,7 @@ async function loadStoryReports() {
   const backend = clientOrMessage();
   if (!backend || !loadedStory?.id) return;
   const { data, error } = await backend.from('story_reports')
-    .select('id,reason,details,created_at')
+    .select('id,reason,details,created_at,status')
     .eq('story_id', loadedStory.id)
     .order('created_at', { ascending: false });
   if (error) {
@@ -113,7 +195,7 @@ async function loadStoryReports() {
   for (const report of data || []) {
     const item = document.createElement('li');
     const heading = document.createElement('strong');
-    heading.textContent = `${report.reason[0].toUpperCase()}${report.reason.slice(1)} · ${new Date(report.created_at).toLocaleDateString()}`;
+    heading.textContent = `${report.reason[0].toUpperCase()}${report.reason.slice(1)} · ${report.status} · ${new Date(report.created_at).toLocaleDateString()}`;
     const details = document.createElement('p');
     details.textContent = report.details || 'No additional details.';
     item.append(heading, details);
@@ -235,6 +317,7 @@ export function initPublishing({ getStory, setStory }) {
     $('newEmail').value = '';
     $('userSettingsDialog').showModal();
     void loadMyStories();
+    void loadModerationQueue();
   });
 
   $('ambientSoundPreference').addEventListener('change', event => {
@@ -317,6 +400,35 @@ export function initPublishing({ getStory, setStory }) {
       $('userSettingsStatus').textContent = 'Password changed.';
     } catch (error) {
       $('userSettingsStatus').textContent = error.message || 'Could not change your password. Check your current password and try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('deleteAccountForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentUser) {
+      $('userSettingsStatus').textContent = 'Sign in again before deleting your account.';
+      return;
+    }
+    if ($('deleteAccountConfirm').value.trim() !== 'DELETE') {
+      $('userSettingsStatus').textContent = 'Type DELETE exactly as shown to confirm.';
+      return;
+    }
+    const button = $('deleteAccountButton');
+    button.disabled = true;
+    $('userSettingsStatus').textContent = 'Deleting your account and content…';
+    try {
+      const result = await removeAccount($('deleteAccountPassword').value);
+      localStorage.removeItem('echozine.ambientSoundByDefault');
+      currentUser = null;
+      isModerator = false;
+      $('userSettingsDialog').close();
+      if (!result.mediaCleanupComplete) setAuthMessage('Your account was deleted. Some uploaded media cleanup is still pending.', 'info');
+      else setAuthMessage('Your EchoZine account and content were deleted.', 'success');
+      window.location.assign('/');
+    } catch (error) {
+      $('userSettingsStatus').textContent = error.message || 'Could not delete your account. Your account is still active.';
     } finally {
       button.disabled = false;
     }
@@ -430,6 +542,7 @@ export function initPublishing({ getStory, setStory }) {
       const user = session.data.session?.user;
       currentUser = user ? { ...user, email: user.email || email } : null;
       if (!currentUser) throw new Error('Sign-in did not establish a session.');
+      void refreshModeratorAccess();
       renderAuth();
       renderStoryOwnerActions();
       $('coverOverlay').classList.add('hidden');
@@ -486,6 +599,7 @@ export function initPublishing({ getStory, setStory }) {
       if (error) throw error;
       await backend.auth.signOut();
       currentUser = null;
+      isModerator = false;
       window.history.replaceState(null, '', '/');
       $('resetPasswordForm').reset();
       authPanelMode = 'signin';
@@ -746,6 +860,7 @@ export function initPublishing({ getStory, setStory }) {
   sessionPromise.then(({ data, error }) => {
     if (error) { setAuthMessage('Sign in is temporarily unavailable.', 'error'); return; }
     currentUser = data.session?.user || null;
+    void refreshModeratorAccess();
     renderAuth();
     renderStoryOwnerActions();
     if (currentUser && !hasResetToken) {

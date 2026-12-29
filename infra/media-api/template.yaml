@@ -69,7 +69,7 @@ Resources:
       Runtime: nodejs24.x
       Architectures: [arm64]
       MemorySize: 256
-      Timeout: 15
+      Timeout: 30
       Environment:
         Variables:
           MEDIA_BUCKET: !Ref MediaBucket
@@ -104,6 +104,12 @@ Resources:
           Properties:
             ApiId: !Ref MediaApi
             Path: /stories/{id}
+            Method: DELETE
+        DeleteAccount:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /account
             Method: DELETE
   MediaApi:
     Type: AWS::Serverless::HttpApi

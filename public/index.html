@@ -132,6 +132,22 @@
       </label>
       <p class="settings-help">This preference is saved in this browser. You can still turn sound on or off while reading.</p>
     </section>
+    <section class="settings-section danger-zone" aria-labelledby="deleteAccountHeading">
+      <h3 id="deleteAccountHeading">Delete account</h3>
+      <p class="settings-help">Permanently removes your account, stories, replies, and uploaded media. This cannot be undone.</p>
+      <form id="deleteAccountForm" class="settings-form">
+        <label class="field-label" for="deleteAccountPassword">Current password</label>
+        <input id="deleteAccountPassword" class="text-input" type="password" autocomplete="current-password" required />
+        <label class="field-label" for="deleteAccountConfirm">Type DELETE to confirm</label>
+        <input id="deleteAccountConfirm" class="text-input" type="text" autocomplete="off" required />
+        <button id="deleteAccountButton" class="danger-btn" type="submit">Delete my account and content</button>
+      </form>
+    </section>
+    <section id="moderationSection" class="settings-section hidden" aria-labelledby="moderationHeading">
+      <h3 id="moderationHeading">Story reports</h3>
+      <p id="moderationStatus" class="settings-help" aria-live="polite">Loading reports…</p>
+      <ul id="moderationQueue" class="story-reports-list"></ul>
+    </section>
     <p id="userSettingsStatus" class="publish-status" aria-live="polite"></p>
     <form method="dialog" class="modal-actions">
       <button id="signOut" class="ghost-btn" type="button">Sign out</button>
@@ -202,7 +218,7 @@
         <button id="btnReportStory" class="text-link hidden" type="button">Report this story</button>
         <section id="storyReportPanel" class="report-panel hidden" aria-labelledby="reportHeading">
           <h3 id="reportHeading">Report this story</h3>
-          <p>Reports go to the story owner for review. You can report each story once.</p>
+          <p>Reports go to the EchoZine moderation team for review. You can report each story once.</p>
           <p id="storyReportStatus" class="publish-status" aria-live="polite"></p>
           <form id="storyReportForm" class="auth-form">
             <label class="field-label" for="reportReason">Reason</label>
@@ -337,6 +353,15 @@
       </div>
     </div>
   </div>
+
+  <footer class="site-footer">
+    <span>EchoZine</span>
+    <nav aria-label="Policies and support">
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="mailto:abdulsomad005@gmail.com">Support and safety</a>
+    </nav>
+  </footer>
 
   <script type="module" src="/app.js"></script>
 </body>

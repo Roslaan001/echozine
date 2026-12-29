@@ -22,7 +22,9 @@ The app starts without prefilled stories. Use stories, images, and recordings yo
 3. Create an account and choose whether the story is public or private. Amplify stores each saved story and its scene data in managed PostgreSQL.
 4. Share the story link. Readers can add a text or recorded voice response pinned to a position in a scene.
 
-Public stories can be opened by anyone with the link. Private stories are only available to their signed-in owner. Saving a story and leaving a lasting response require a verified email account and a password of at least 9 characters. Password reset is available from the sign-in panel. Signed-in readers can report a public story once, and its owner can review reports and make the story private. Story owners can also delete a story, its replies, and their stored media. Stories open from a creator's link.
+Public stories can be opened by anyone with the link. Private stories are only available to their signed-in owner. Saving a story and leaving a lasting response require a verified email account and a password of at least 9 characters. Password reset is available from the sign-in panel. Signed-in readers can report a public story once. Reports appear in the EchoZine moderation queue and to the story owner. Moderators can review reports and make stories private. Settings supports account deletion, including the account's stories, replies, and uploaded media. Stories open from a creator's link.
+
+The public [privacy notice](https://echozine.amplify.app/privacy.html) and [terms](https://echozine.amplify.app/terms.html) describe the service. For support or safety concerns, email [abdulsomad005@gmail.com](mailto:abdulsomad005@gmail.com).
 
 ## Built with
 
