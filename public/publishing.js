@@ -294,7 +294,7 @@ async function loadMyStories() {
     return;
   }
   const { data, error } = await backend.from('stories')
-    .select('id,title,is_public,created_at')
+    .select('id,title,is_public,created_at,narration_audio')
     .eq('owner_id', currentUser.id)
     .order('created_at', { ascending: false });
   if (error) {
@@ -323,7 +323,53 @@ async function loadMyStories() {
       url.searchParams.set('story', story.id);
       window.location.assign(url.toString());
     });
-    item.append(details, open);
+    const attach = document.createElement('button');
+    attach.className = 'ghost-btn';
+    attach.type = 'button';
+    attach.textContent = story.narration_audio ? 'Replace voice' : 'Add voice';
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'audio/webm,audio/ogg,audio/mp4';
+    fileInput.hidden = true;
+    fileInput.setAttribute('aria-label', `Choose narration audio for ${story.title}`);
+    attach.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file) return;
+      if (!['audio/webm', 'audio/ogg', 'audio/mp4'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+        setMessage('Choose a WebM, Ogg, or MP4 audio file under 10 MB.', 'error');
+        return;
+      }
+      attach.disabled = true;
+      setMessage('Uploading narration…');
+      let uploadedId = null;
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        uploadedId = await uploadMedia(`data:${file.type};base64,${btoa(binary)}`);
+        const { error: updateError } = await backend.from('stories')
+          .update({ narration_audio: uploadedId })
+          .eq('id', story.id)
+          .eq('owner_id', currentUser.id);
+        if (updateError) throw updateError;
+        if (story.narration_audio && isMediaAssetId(story.narration_audio)) {
+          await deleteMedia(story.narration_audio).catch(() => {});
+        }
+        story.narration_audio = uploadedId;
+        attach.textContent = 'Replace voice';
+        setMessage('Narration attached. Open the story to hear it.', 'success');
+      } catch (uploadError) {
+        if (uploadedId) await deleteMedia(uploadedId).catch(() => {});
+        setMessage(uploadError.message || 'Narration could not be attached. Try again.', 'error');
+      } finally {
+        attach.disabled = false;
+      }
+    });
+    item.append(details, open, attach, fileInput);
     list.append(item);
   }
 }
