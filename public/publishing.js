@@ -232,20 +232,23 @@ async function toPublicStory(row) {
     'linear-gradient(135deg, #36251e, #8c6548 55%, #241a20)',
     'linear-gradient(135deg, #101c2f, #294a5b 55%, #111521)',
   ];
-  const beats = await Promise.all(scenes.map(async (scene, index) => ({
-    id: `${row.id}-${index}`,
-    chapter: `Scene ${index + 1} / ${scenes.length}`,
-    time: `00:${String(index * 12).padStart(2, '0')}`,
-    title: scene.title || `Scene ${index + 1}`,
-    ambient: scene.ambient || 'Soft Rain',
-    mood: scene.mood || 'rain',
-    quote: scene.quote || '',
-    body: scene.body || '',
-    imageData: media[index] ? await getMediaUrl(media[index]) : null,
-    imageAssetId: isMediaAssetId(media[index]) ? media[index] : null,
-    bg: media[index] && !isMediaAssetId(media[index]) ? `url("${media[index]}")` : moods[index % moods.length],
-    pins: [],
-  })));
+  const beats = await Promise.all(scenes.map(async (scene, index) => {
+    const imageUrl = media[index] ? await getMediaUrl(media[index]) : null;
+    return {
+      id: `${row.id}-${index}`,
+      chapter: `Scene ${index + 1} / ${scenes.length}`,
+      time: `00:${String(index * 12).padStart(2, '0')}`,
+      title: scene.title || `Scene ${index + 1}`,
+      ambient: scene.ambient || 'Soft Rain',
+      mood: scene.mood || 'rain',
+      quote: scene.quote || '',
+      body: scene.body || '',
+      imageData: imageUrl,
+      imageAssetId: isMediaAssetId(media[index]) ? media[index] : null,
+      bg: imageUrl ? `url("${imageUrl}")` : moods[index % moods.length],
+      pins: [],
+    };
+  }));
   return {
     id: row.id,
     slug: `/story/${row.id}`,
