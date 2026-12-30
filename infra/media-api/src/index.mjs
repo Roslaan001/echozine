@@ -1,12 +1,20 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
+import { SignatureV4 } from '@smithy/signature-v4';
+
+const require = createRequire(import.meta.url);
+const { defaultProvider } = require('@aws-sdk/credential-provider-node');
 
 const s3 = new S3Client({});
 const bucket = process.env.MEDIA_BUCKET;
 const backendUrl = process.env.BACKEND_URL.replace(/\/$/, '');
 const publishableKey = process.env.PUBLISHABLE_KEY;
+const moderationTopicArn = process.env.MODERATION_TOPIC_ARN;
+const region = process.env.AWS_REGION || 'us-east-2';
+const credentials = defaultProvider();
 const maxSizeBytes = 10 * 1024 * 1024;
 const contentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg']);
 
@@ -19,11 +27,51 @@ function bearer(event) {
   return value.startsWith('Bearer ') ? value.slice(7) : null;
 }
 
-function subject(token) {
+function tokenClaims(token) {
   try {
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
-    return typeof payload.sub === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(payload.sub) ? payload.sub : null;
+    if (typeof payload.sub !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.sub)) return null;
+    return payload;
   } catch { return null; }
+}
+
+function subject(token) { return tokenClaims(token)?.sub || null; }
+
+class NodeHash {
+  constructor(secret) {
+    this.hash = secret ? createHmac('sha256', Buffer.from(secret)) : createHash('sha256');
+  }
+  update(data, encoding) { this.hash.update(data, encoding); }
+  async digest() { return this.hash.digest(); }
+}
+
+async function signedAwsRequest(service, url, method, body, contentType) {
+  const signer = new SignatureV4({ credentials, region, service, sha256: NodeHash, uriEscapePath: false });
+  const signed = await signer.sign({
+    method,
+    protocol: url.protocol,
+    hostname: url.hostname,
+    path: url.pathname,
+    query: Object.fromEntries(url.searchParams),
+    headers: { host: url.host, ...(contentType ? { 'content-type': contentType } : {}) },
+    ...(body ? { body } : {}),
+  });
+  const response = await fetch(url, { method, headers: signed.headers, ...(signed.body ? { body: signed.body } : {}) });
+  const raw = await response.text();
+  let data = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
+  return { response, data };
+}
+
+async function verifyPassword(email, password, currentUserId) {
+  if (typeof email !== 'string' || !email) return false;
+  const response = await fetch(`${backendUrl}/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { apikey: publishableKey, 'content-type': 'application/json', origin: process.env.APP_ORIGIN },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) return false;
+  return typeof currentUserId === 'string' && currentUserId.length > 0;
 }
 
 async function dataApi(path, { method = 'GET', token, body, prefer, range } = {}) {
@@ -51,12 +99,16 @@ export async function handler(event) {
   try {
     if (route === 'DELETE /account') {
       const token = bearer(event);
-      const ownerId = token ? subject(token) : null;
+      const identity = token ? tokenClaims(token) : null;
+      const ownerId = identity?.sub || null;
       if (!token || !ownerId) return reply(401, { error: 'Sign in is required.' });
       let input;
       try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
       if (typeof input.password !== 'string' || input.password.length < 1 || input.password.length > 128) {
         return reply(400, { error: 'Enter your current password to confirm account deletion.' });
+      }
+      if (!await verifyPassword(identity.email, input.password, ownerId)) {
+        return reply(401, { error: 'That password did not match. Your account is still active.' });
       }
 
       const assets = [];
@@ -72,22 +124,16 @@ export async function handler(event) {
         offset += 1000;
       }
 
-      const deleted = await fetch(`${backendUrl}/auth/delete-user`, {
-        method: 'POST',
-        headers: {
-          apikey: publishableKey,
-          authorization: `Bearer ${token}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ password: input.password }),
-      });
-      if (!deleted.ok) {
-        let errorCode = '';
-        try { errorCode = (await deleted.json()).code || ''; } catch { /* Keep a safe fallback. */ }
-        const message = errorCode === 'INVALID_PASSWORD'
-          ? 'That password did not match. Your account is still active.'
-          : 'Account deletion is unavailable right now. Your account is still active.';
-        return reply(errorCode === 'INVALID_PASSWORD' ? 401 : 503, { error: message });
+      const deletion = await signedAwsRequest(
+        'amplifygen3',
+        new URL(`${backendUrl}/auth/admin/remove-user`),
+        'POST',
+        JSON.stringify({ userId: ownerId }),
+        'application/json',
+      );
+      if (!deletion.response.ok) {
+        const status = deletion.response.status === 409 ? 409 : 503;
+        return reply(status, { error: 'Account deletion is unavailable right now. Your account is still active.' });
       }
 
       let cleanupComplete = true;
@@ -104,6 +150,49 @@ export async function handler(event) {
       }
       if (!cleanupComplete) console.error('Account deleted but some media cleanup failed.');
       return reply(200, { deleted: true, mediaCleanupComplete: cleanupComplete });
+    }
+
+    if (route === 'POST /reports/notify') {
+      const token = bearer(event);
+      const reporterId = token ? subject(token) : null;
+      if (!token || !reporterId) return reply(401, { error: 'Sign in is required.' });
+      let input;
+      try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
+      if (typeof input.reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.reportId)) {
+        return reply(400, { error: 'A valid report is required.' });
+      }
+      const found = await dataApi(
+        `story_reports?id=eq.${encodeURIComponent(input.reportId)}&reporter_id=eq.${encodeURIComponent(reporterId)}&select=id,story_id,reason,created_at&limit=1`,
+        { token },
+      );
+      if (!found.response.ok || !Array.isArray(found.data) || !found.data[0]) {
+        return reply(404, { error: 'Report not found.' });
+      }
+      const report = found.data[0];
+      const message = [
+        'A reader submitted a story report in EchoZine.',
+        `Reason: ${report.reason}`,
+        `Story ID: ${report.story_id}`,
+        `Submitted: ${report.created_at}`,
+        'Open EchoZine and choose Settings to review the report.',
+        'https://echozine.amplify.app/',
+      ].join('\n');
+      const form = new URLSearchParams({
+        Action: 'Publish',
+        Version: '2010-03-31',
+        TopicArn: moderationTopicArn,
+        Subject: 'New EchoZine story report',
+        Message: message,
+      }).toString();
+      const alert = await signedAwsRequest(
+        'sns',
+        new URL(`https://sns.${region}.amazonaws.com/`),
+        'POST',
+        form,
+        'application/x-www-form-urlencoded; charset=utf-8',
+      );
+      if (!alert.response.ok) return reply(503, { error: 'The report was saved, but the moderator email alert could not be sent.' });
+      return reply(202, { notified: true });
     }
 
     if (route === 'POST /uploads') {

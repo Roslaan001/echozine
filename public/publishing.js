@@ -1,5 +1,5 @@
 import { getBackend } from './backend-client.js';
-import { deleteAccount as removeAccount, deleteMedia, deleteStoryWithMedia, getMediaUrl, isMediaAssetId, uploadMedia } from './media.js';
+import { deleteAccount as removeAccount, deleteMedia, deleteStoryWithMedia, getMediaUrl, isMediaAssetId, notifyModeration, uploadMedia } from './media.js';
 
 const $ = id => document.getElementById(id);
 let signUpMode = false;
@@ -438,13 +438,17 @@ export function initPublishing({ getStory, setStory }) {
     }
     const button = $('deleteAccountButton');
     button.disabled = true;
-    $('userSettingsStatus').textContent = 'Requesting a confirmation email…';
+    $('userSettingsStatus').textContent = 'Deleting your account and stored content…';
     try {
       const result = await removeAccount($('deleteAccountPassword').value);
-      $('deleteAccountForm').reset();
-      $('userSettingsStatus').textContent = result.confirmationSent
-        ? 'Check your email and open the confirmation link to complete deletion. Your account remains active until you confirm. Email support separately to request uploaded-media removal.'
-        : 'A confirmation email was sent. Open its link to complete account deletion.';
+      localStorage.removeItem('echozine.ambientSoundByDefault');
+      currentUser = null;
+      isModerator = false;
+      $('userSettingsDialog').close();
+      setAuthMessage(result.mediaCleanupComplete
+        ? 'Your EchoZine account and content were deleted.'
+        : 'Your account was deleted. Some uploaded media cleanup is still pending. Contact support for help.', result.mediaCleanupComplete ? 'success' : 'info');
+      window.location.assign('/');
     } catch (error) {
       $('userSettingsStatus').textContent = error.message || 'Could not delete your account. Your account is still active.';
     } finally {
@@ -685,11 +689,11 @@ export function initPublishing({ getStory, setStory }) {
     const button = $('storyReportForm').querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-      const { error } = await backend.from('story_reports').insert({
+      const { data, error } = await backend.from('story_reports').insert({
         story_id: loadedStory.id,
         reason: $('reportReason').value,
         details: $('reportDetails').value.trim(),
-      });
+      }).select('id').single();
       if (error) {
         if (error.code === '23505' || error.code === 'WRITE_CONFLICT') {
           setReportMessage('You have already reported this story.', 'error');
@@ -698,8 +702,12 @@ export function initPublishing({ getStory, setStory }) {
         }
         return;
       }
+      let emailAlertSent = true;
+      try { await notifyModeration(data.id); } catch { emailAlertSent = false; }
       $('storyReportForm').reset();
-      setReportMessage('Your report was sent to the story owner.', 'success');
+      setReportMessage(emailAlertSent
+        ? 'Your report was sent to EchoZine moderation. The story owner can see it in their story settings.'
+        : 'Your report was saved for moderation, but the email alert could not be sent.', emailAlertSent ? 'success' : 'error');
     } catch {
       setReportMessage('Your report could not be saved right now. Please try again.', 'error');
     } finally {

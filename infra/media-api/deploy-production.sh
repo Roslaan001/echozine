@@ -22,6 +22,8 @@ backend_url="$(aws amplifygen3 deployment get --app echozine --id "$deployment_i
   --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_URL'].Value | [0]" --output text)"
 publishable_key="$(aws amplifygen3 deployment get --app echozine --id "$deployment_id" --env production --region "$region" \
   --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_PUBLISHABLE_KEY'].Value | [0]" --output text)"
+backend_branch_arn="$(aws amplifygen3 deployment get --app echozine --id "$deployment_id" --env production --region "$region" \
+  --query "EnvironmentVariables[?Key=='AMPLIFY_BACKEND_BRANCH_ARN'].Value | [0]" --output text)"
 production_url="$(aws amplifygen3 env get --app echozine --env production --region "$region" --query Url --output text)"
 allowed_origin="${ECHOZINE_PRODUCTION_ORIGIN:-${production_url%/}}"
 if [[ ! "$allowed_origin" =~ ^https://[^/]+$ ]]; then
@@ -41,7 +43,7 @@ NPM_CONFIG_CACHE="${TMPDIR:-/tmp}/echozine-media-npm-cache" \
     --capabilities CAPABILITY_IAM \
     --no-confirm-changeset \
     --no-fail-on-empty-changeset \
-    --parameter-overrides "BackendUrl=$backend_url" "PublishableKey=$publishable_key" "AllowedOrigin=$allowed_origin" "BucketName=$bucket_name"
+    --parameter-overrides "BackendUrl=$backend_url" "PublishableKey=$publishable_key" "BackendBranchArn=$backend_branch_arn" "AllowedOrigin=$allowed_origin" "BucketName=$bucket_name"
 
 media_api_url="$(aws cloudformation describe-stacks \
   --stack-name "$stack_name" \

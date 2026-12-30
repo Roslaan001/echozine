@@ -10,6 +10,13 @@ Parameters:
     Type: String
     NoEcho: true
     Description: Amplify Gen 3 preview publishable key
+  BackendBranchArn:
+    Type: String
+    Description: Amplify Gen 3 backend branch this API may manage users on
+  ModerationTopicArn:
+    Type: String
+    Default: arn:aws:sns:us-east-2:049637491884:echozine-moderation-alerts
+    Description: SNS topic for moderation report email alerts
   BucketName:
     Type: String
     Default: echozine-media-049637491884-us-east-2
@@ -69,17 +76,26 @@ Resources:
       Runtime: nodejs24.x
       Architectures: [arm64]
       MemorySize: 256
-      Timeout: 30
+      Timeout: 60
       Environment:
         Variables:
           MEDIA_BUCKET: !Ref MediaBucket
           BACKEND_URL: !Ref BackendUrl
           PUBLISHABLE_KEY: !Ref PublishableKey
+          BACKEND_BRANCH_ARN: !Ref BackendBranchArn
+          MODERATION_TOPIC_ARN: !Ref ModerationTopicArn
+          APP_ORIGIN: !Ref AllowedOrigin
       Policies:
         - Statement:
             - Effect: Allow
               Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
               Resource: !Sub '${MediaBucket.Arn}/*'
+            - Effect: Allow
+              Action: [amplifygen3:Connect]
+              Resource: !Ref BackendBranchArn
+            - Effect: Allow
+              Action: [sns:Publish]
+              Resource: !Ref ModerationTopicArn
       Events:
         Upload:
           Type: HttpApi
@@ -111,6 +127,12 @@ Resources:
             ApiId: !Ref MediaApi
             Path: /account
             Method: DELETE
+        NotifyModeration:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /reports/notify
+            Method: POST
   MediaApi:
     Type: AWS::Serverless::HttpApi
     Properties:

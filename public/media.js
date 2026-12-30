@@ -89,13 +89,28 @@ export async function deleteStoryWithMedia(storyId) {
 }
 
 export async function deleteAccount(password) {
+  const base = requireMediaApi();
   const backend = getBackend();
   const { data, error } = await backend.auth.getSession();
   if (error || !data?.session) throw new Error('Sign in again before requesting account deletion.');
-  const result = await backend.auth.$fetch('/delete-user', {
-    method: 'POST',
-    body: { password },
+  const response = await fetch(`${base}/account`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session.access_token}` },
+    body: JSON.stringify({ password }),
   });
-  if (!result?.success) throw new Error('Could not request account deletion. Try again.');
-  return { confirmationSent: true };
+  let result = {};
+  try { result = await response.json(); } catch { /* Keep the fallback below. */ }
+  if (!response.ok || !result.deleted) throw new Error(result.error || 'Could not delete your account. Try again.');
+  return { deleted: true, mediaCleanupComplete: result.mediaCleanupComplete === true };
+}
+
+export async function notifyModeration(reportId) {
+  const base = requireMediaApi();
+  const token = await sessionToken();
+  const response = await fetch(`${base}/reports/notify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ reportId }),
+  });
+  if (!response.ok) throw new Error('The report was saved, but an email alert could not be sent.');
 }
