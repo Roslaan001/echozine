@@ -1,4 +1,5 @@
 import { initPublishing } from './publishing.js';
+import { getMediaUrl } from './media.js';
 
 // EchoZine — photo and voice stories
 
@@ -124,7 +125,14 @@ function playAmbientMood(mood) {
 }
 
 function stopAmbient() {
-  if (ambientGain && audioCtx) ambientGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+  if (!audioCtx || !ambientGain) return;
+  ambientGain.gain.cancelScheduledValues(audioCtx.currentTime);
+  ambientGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.015);
+  const nodesToStop = ambientNodes;
+  ambientNodes = [];
+  window.setTimeout(() => {
+    nodesToStop.forEach(node => { try { node.stop(); } catch (_) {} });
+  }, 100);
 }
 
 function renderZine() {
@@ -155,7 +163,11 @@ function renderZine() {
   document.getElementById("storyTitle").textContent = currentZine.title;
   document.getElementById("storyByline").textContent = currentZine.byline || "Created in EchoZine Studio";
   const narration = document.getElementById("storyNarration");
-  if (currentZine.narrationUrl) { narration.src = currentZine.narrationUrl; narration.hidden = false; }
+  if (currentZine.narrationUrl) {
+    narration.dataset.failedSource = "";
+    narration.src = currentZine.narrationUrl;
+    narration.hidden = false;
+  }
   else { narration.pause(); narration.removeAttribute("src"); narration.hidden = true; }
 
   const container = document.getElementById("beatsContainer");
@@ -187,6 +199,23 @@ function renderZine() {
 
   selectBeat(0, false);
 }
+
+document.getElementById("storyNarration").addEventListener("error", async event => {
+  const narration = event.currentTarget;
+  const assetId = currentZine?.narrationAssetId;
+  const failedSource = narration.currentSrc || narration.src;
+  if (!assetId || !failedSource || narration.dataset.failedSource === failedSource) return;
+  narration.dataset.failedSource = failedSource;
+  try {
+    const freshUrl = await getMediaUrl(assetId);
+    if (freshUrl && freshUrl !== failedSource) {
+      narration.src = freshUrl;
+      narration.load();
+    }
+  } catch (_) {
+    // Leave native audio controls available to show the media error.
+  }
+});
 
 function renderCaptionWords(text, highlightCharIndex = -1) {
   const words = text.split(" ");
