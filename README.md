@@ -24,7 +24,9 @@ The app starts without prefilled stories. Use stories, images, and recordings yo
 3. Create an account and choose whether the story is public or private. Amplify stores each saved story and its scene data in managed PostgreSQL.
 4. Share the story link. Readers can add a text or recorded voice response pinned to a position in a scene.
 
-Public stories can be opened by anyone with the link. Private stories are only available to their signed-in owner. Saving a story and leaving a lasting response require a verified email account and a password of at least 9 characters. Password reset is available from the sign-in panel. Signed-in readers can report a public story once. Reports appear in the EchoZine moderation queue and to the story owner. Moderators can review reports and make stories private. Settings supports account deletion, including the account's stories, replies, and uploaded media. Stories open from a creator's link.
+Public stories can be opened by anyone with the link. Private stories are available to their signed-in owner and can also be shared through a limited-access link. A creator can set a 1-hour, 1-day, or 7-day expiry, allow two or three successful unlocks, and require an optional passphrase. Each successful unlock uses one opening. The link secret is stored only as a SHA-256 hash, passphrases are stored as salted scrypt hashes, and private story data is served through the media API after it validates a short-lived viewing session. Existing private links can be revoked from Settings. The open limit counts successful unlocks, so it limits uses rather than proving how many distinct people viewed a story.
+
+Saving a story and leaving a lasting response require a verified email account and a password of at least 9 characters. Password reset is available from the sign-in panel. Signed-in readers can report a public story once. Reports appear in the EchoZine moderation queue and to the story owner. Moderators can review reports and make stories private. Settings supports account deletion, including the account's stories, replies, and uploaded media. Stories open from a creator's link.
 
 The public [privacy notice](https://echozine.amplify.app/privacy.html) and [terms](https://echozine.amplify.app/terms.html) describe the service. For support or safety concerns, email [abdulsomad005@gmail.com](mailto:abdulsomad005@gmail.com).
 
@@ -33,6 +35,7 @@ The public [privacy notice](https://echozine.amplify.app/privacy.html) and [term
 - HTML, CSS, and JavaScript, bundled with Vite.
 - AWS Amplify Gen 3 hosting, email/password sign-in, managed PostgreSQL, and a PostgREST-compatible data API.
 - A private S3 bucket for story images and narration, accessed through a small presigned upload API.
+- A server-only private-sharing API with atomic open-count enforcement, expiry, revocation, passphrase checks, and short-lived sessions for private story content and media.
 - Row-level security policies that let readers view public stories while restricting story changes to their authors; signed-in readers can reply to public stories.
 - Browser media APIs for image compression, microphone recording, and playback; browser audio synthesis for ambient textures.
 

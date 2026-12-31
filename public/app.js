@@ -3,6 +3,8 @@ import { getMediaUrl } from './media.js';
 import { installNarrationRecovery } from './narration.js';
 import { resolveSceneImage } from './scene-media.js';
 
+const resolveCurrentMedia = id => getMediaUrl(id, currentZine?.shareSession || null);
+
 // EchoZine — photo and voice stories
 
 function escapeHtml(value) {
@@ -204,7 +206,7 @@ function renderZine() {
 installNarrationRecovery(
   document.getElementById("storyNarration"),
   () => currentZine?.narrationAssetId,
-  getMediaUrl,
+  resolveCurrentMedia,
 );
 
 function renderCaptionWords(text, highlightCharIndex = -1) {
@@ -232,7 +234,7 @@ function selectBeat(idx, speakIfPlaying = false) {
     : beat.bg;
   if (beat.imageAssetId) {
     const storyAtSelection = currentZine;
-    resolveSceneImage(beat, getMediaUrl).then(imageUrl => {
+    resolveSceneImage(beat, resolveCurrentMedia).then(imageUrl => {
       if (imageUrl && currentZine === storyAtSelection && currentZine.beats[activeBeatIdx] === beat) {
         sceneArt.style.backgroundImage = beat.bg;
       }

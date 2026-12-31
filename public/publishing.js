@@ -1,5 +1,5 @@
 import { getBackend } from './backend-client.js';
-import { deleteAccount as removeAccount, deleteMedia, deleteStoryWithMedia, getMediaUrl, isMediaAssetId, notifyModeration, uploadMedia } from './media.js';
+import { createPrivateShare, deleteAccount as removeAccount, deleteMedia, deleteStoryWithMedia, getMediaUrl, getPrivateSharedStory, isMediaAssetId, listPrivateShares, notifyModeration, revokePrivateShare, unlockPrivateShare, uploadMedia } from './media.js';
 
 const $ = id => document.getElementById(id);
 let signUpMode = false;
@@ -7,6 +7,39 @@ let currentUser = null;
 let isModerator = false;
 let moderationRefreshTimer = null;
 let loadedStory = null;
+let activeShareSession = null;
+let shareTargetStoryId = null;
+let activeCreatedShareId = null;
+
+async function refreshPrivateShares() {
+  const list = $('privateShareActiveList');
+  if (!shareTargetStoryId) return;
+  list.replaceChildren();
+  try {
+    const shares = await listPrivateShares(shareTargetStoryId);
+    $('privateShareActive').classList.toggle('hidden', !shares.length);
+    for (const share of shares) {
+      const item = document.createElement('li');
+      const details = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = `${share.openLimit - share.opensUsed} of ${share.openLimit} opens left`;
+      const expiry = document.createElement('span');
+      expiry.textContent = `Expires ${new Date(share.expiresAt).toLocaleString()}${share.hasPassphrase ? ' · passphrase protected' : ''}`;
+      details.append(heading, expiry);
+      const revoke = document.createElement('button');
+      revoke.type = 'button'; revoke.className = 'danger-btn'; revoke.textContent = 'Revoke';
+      revoke.addEventListener('click', async () => {
+        revoke.disabled = true;
+        try { await revokePrivateShare(share.id); await refreshPrivateShares(); $('privateShareStatus').textContent = 'Private link revoked.'; }
+        catch (error) { $('privateShareStatus').textContent = error.message; revoke.disabled = false; }
+      });
+      item.append(details, revoke); list.append(item);
+    }
+  } catch (error) {
+    $('privateShareActive').classList.remove('hidden');
+    $('privateShareStatus').textContent = error.message || 'Could not load active links.';
+  }
+}
 let authPanelMode = 'signin';
 let ambientSoundByDefault = localStorage.getItem('echozine.ambientSoundByDefault') !== 'off';
 let verificationResendAllowedAt = 0;
@@ -224,7 +257,7 @@ async function loadStoryReports() {
   }
 }
 
-async function toPublicStory(row) {
+async function toPublicStory(row, mediaResolver = getMediaUrl) {
   const scenes = Array.isArray(row.scenes) ? row.scenes : [];
   const media = Array.isArray(row.media) ? row.media : [];
   const moods = [
@@ -233,7 +266,7 @@ async function toPublicStory(row) {
     'linear-gradient(135deg, #101c2f, #294a5b 55%, #111521)',
   ];
   const beats = await Promise.all(scenes.map(async (scene, index) => {
-    const imageUrl = media[index] ? await getMediaUrl(media[index]) : null;
+    const imageUrl = media[index] ? await mediaResolver(media[index]) : null;
     return {
       id: `${row.id}-${index}`,
       chapter: `Scene ${index + 1} / ${scenes.length}`,
@@ -256,7 +289,7 @@ async function toPublicStory(row) {
     title: row.title,
     place: row.context || '',
     byline: `${row.author_name || 'EchoZine creator'} · published story`,
-    narrationUrl: row.narration_audio ? await getMediaUrl(row.narration_audio) : null,
+    narrationUrl: row.narration_audio ? await mediaResolver(row.narration_audio) : null,
     narrationAssetId: isMediaAssetId(row.narration_audio) ? row.narration_audio : null,
     beats,
   };
@@ -324,6 +357,22 @@ async function loadMyStories() {
       url.searchParams.set('story', story.id);
       window.location.assign(url.toString());
     });
+    const share = document.createElement('button');
+    share.className = 'ghost-btn';
+    share.type = 'button';
+    share.textContent = story.is_public ? 'Private links only' : 'Share privately';
+    share.disabled = story.is_public;
+    share.title = story.is_public ? 'Make this story private before creating a limited-access link.' : 'Create an expiring link with an open limit.';
+    share.addEventListener('click', () => {
+      shareTargetStoryId = story.id;
+      activeCreatedShareId = null;
+      $('privateShareForm').reset();
+      $('privateShareResult').classList.add('hidden');
+      $('privateShareStatus').textContent = '';
+      $('createPrivateShare').classList.remove('hidden');
+      $('privateShareDialog').showModal();
+      void refreshPrivateShares();
+    });
     const attach = document.createElement('button');
     attach.className = 'ghost-btn';
     attach.type = 'button';
@@ -372,12 +421,57 @@ async function loadMyStories() {
         attach.disabled = false;
       }
     });
-    item.append(details, open, attach, fileInput);
+    item.append(details, open, share, attach, fileInput);
     list.append(item);
   }
 }
 
 export function initPublishing({ getStory, setStory }) {
+  $('closePrivateShare').addEventListener('click', () => $('privateShareDialog').close());
+  $('privateShareForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!shareTargetStoryId) return;
+    const button = $('createPrivateShare');
+    button.disabled = true;
+    $('privateShareStatus').textContent = 'Creating your private link…';
+    try {
+      const result = await createPrivateShare({
+        storyId: shareTargetStoryId,
+        expiresInHours: Number($('privateShareExpiry').value),
+        openLimit: Number($('privateShareLimit').value),
+        passphrase: $('privateSharePassphrase').value,
+      });
+      activeCreatedShareId = result.id;
+      const url = new URL('/', window.location.origin);
+      url.searchParams.set('story', shareTargetStoryId);
+      url.hash = `share=${encodeURIComponent(result.token)}`;
+      $('privateShareUrl').value = url.toString();
+      $('privateShareResult').classList.remove('hidden');
+      $('privateShareStatus').textContent = `Link created. It expires ${new Date(result.expiresAt).toLocaleString()} after up to ${result.openLimit} successful unlocks.`;
+      $('createPrivateShare').classList.add('hidden');
+      $('privateSharePassphrase').value = '';
+      void refreshPrivateShares();
+    } catch (error) {
+      $('privateShareStatus').textContent = error.message || 'Could not create the private link.';
+    } finally { button.disabled = false; }
+  });
+  $('copyPrivateShare').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('privateShareUrl').value); $('privateShareStatus').textContent = 'Private link copied.'; }
+    catch { $('privateShareUrl').select(); $('privateShareStatus').textContent = 'Select and copy the private link.'; }
+  });
+  $('revokePrivateShare').addEventListener('click', async () => {
+    if (!activeCreatedShareId) return;
+    $('revokePrivateShare').disabled = true;
+    try {
+      await revokePrivateShare(activeCreatedShareId);
+      activeCreatedShareId = null;
+      $('privateShareUrl').value = '';
+      $('privateShareResult').classList.add('hidden');
+      $('privateShareStatus').textContent = 'Private link revoked. It can no longer be opened.';
+      $('createPrivateShare').classList.remove('hidden');
+    } catch (error) { $('privateShareStatus').textContent = error.message; }
+    finally { $('revokePrivateShare').disabled = false; }
+  });
   $('publishPublic').addEventListener('change', event => {
     $('publishStory').textContent = event.currentTarget.checked ? 'Publish publicly' : 'Save privately';
     $('storyLinkLabel').textContent = event.currentTarget.checked ? 'Your public story link' : 'Your private story link';
@@ -955,6 +1049,44 @@ export function initPublishing({ getStory, setStory }) {
   }).catch(() => setAuthMessage('Sign in is temporarily unavailable.', 'error'));
 
   const sharedId = new URLSearchParams(window.location.search).get('story');
+  const shareToken = new URLSearchParams(window.location.hash.slice(1)).get('share');
+  if (shareToken) {
+    $('coverOverlay').classList.add('hidden');
+    $('emptyReader').classList.remove('hidden');
+    $('emptyReaderHeading').textContent = 'Private story link';
+    $('emptyReaderMessage').textContent = 'Unlock this limited-access story link to continue.';
+    $('privateUnlockForm').classList.remove('hidden');
+    const storageKey = `echozine.privateShare.${shareToken}`;
+    $('privateUnlockForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = $('privateUnlockButton');
+      button.disabled = true;
+      $('privateUnlockStatus').textContent = 'Checking this private link…';
+      try {
+        activeShareSession = sessionStorage.getItem(storageKey);
+        let storyData;
+        if (activeShareSession) {
+          try { storyData = await getPrivateSharedStory(activeShareSession); }
+          catch { activeShareSession = null; sessionStorage.removeItem(storageKey); }
+        }
+        if (!storyData) {
+          const unlocked = await unlockPrivateShare(shareToken, $('privateUnlockPassphrase').value);
+          activeShareSession = unlocked.sessionToken;
+          sessionStorage.setItem(storageKey, activeShareSession);
+          storyData = await getPrivateSharedStory(activeShareSession);
+        }
+        if (sharedId && storyData.id !== sharedId) throw new Error('This link does not match the requested story.');
+        const story = await toPublicStory(storyData, id => getMediaUrl(id, activeShareSession));
+        story.shareSession = activeShareSession;
+        loadedStory = storyData;
+        $('privateUnlockForm').classList.add('hidden');
+        await setStory(story);
+      } catch (error) {
+        $('privateUnlockStatus').textContent = error.message || 'This private story could not be opened.';
+      } finally { button.disabled = false; }
+    });
+    return;
+  }
   if (!sharedId) return;
   const storyId = sharedId;
   sessionPromise.then(async () => {

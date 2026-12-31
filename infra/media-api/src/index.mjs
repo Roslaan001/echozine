@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -16,6 +17,7 @@ const moderationTopicArn = process.env.MODERATION_TOPIC_ARN;
 const region = process.env.AWS_REGION || 'us-east-2';
 const credentials = defaultProvider();
 const maxSizeBytes = 10 * 1024 * 1024;
+const scrypt = promisify(scryptCallback);
 const contentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg']);
 
 function reply(statusCode, body) {
@@ -36,6 +38,12 @@ function tokenClaims(token) {
 }
 
 function subject(token) { return tokenClaims(token)?.sub || null; }
+function shareBearer(event) {
+  const value = event.headers?.authorization || event.headers?.Authorization || '';
+  return value.startsWith('Share ') ? value.slice(6) : null;
+}
+function sha256(value) { return createHash('sha256').update(value).digest('hex'); }
+async function passwordDigest(password, salt) { return Buffer.from(await scrypt(password, Buffer.from(salt, 'hex'), 32)).toString('hex'); }
 
 class NodeHash {
   constructor(secret) {
@@ -92,6 +100,20 @@ async function dataApi(path, { method = 'GET', token, body, prefer, range } = {}
   let data;
   try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
   return { response, data };
+}
+
+async function serviceDataApi(path, { method = 'GET', body } = {}) {
+  const result = await signedAwsRequest('amplifygen3', new URL(`${backendUrl}/rest/${path}`), method,
+    body ? JSON.stringify(body) : undefined, body ? 'application/json' : undefined);
+  return { response: result.response, data: result.data };
+}
+
+async function validShareSession(sessionToken) {
+  if (typeof sessionToken !== 'string' || sessionToken.length < 32 || sessionToken.length > 256) return null;
+  const session = await serviceDataApi(`story_share_sessions?session_hash=eq.${sha256(sessionToken)}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=share_id,expires_at&limit=1`);
+  if (!session.response.ok || !Array.isArray(session.data) || !session.data[0]) return null;
+  const share = await serviceDataApi(`story_shares?id=eq.${session.data[0].share_id}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,story_id,opens_used,open_limit&limit=1`);
+  return share.response.ok && Array.isArray(share.data) ? share.data[0] || null : null;
 }
 
 export async function handler(event) {
@@ -193,6 +215,96 @@ export async function handler(event) {
       );
       if (!alert.response.ok) return reply(503, { error: 'The report was saved, but the moderator email alert could not be sent.' });
       return reply(202, { notified: true });
+    }
+
+    if (route === 'GET /shares') {
+      const token = bearer(event);
+      const ownerId = token ? subject(token) : null;
+      const storyId = event.queryStringParameters?.storyId;
+      if (!ownerId) return reply(401, { error: 'Sign in to view private links.' });
+      if (!storyId || !/^[0-9a-f-]{36}$/i.test(storyId)) return reply(400, { error: 'Choose a valid story.' });
+      const storyResult = await dataApi(`stories?id=eq.${encodeURIComponent(storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=id&limit=1`, { token });
+      if (!storyResult.response.ok || !storyResult.data?.[0]) return reply(404, { error: 'Story not found.' });
+      const shares = await serviceDataApi(`story_shares?story_id=eq.${encodeURIComponent(storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,expires_at,open_limit,opens_used,passphrase_hash&order=created_at.desc`);
+      if (!shares.response.ok || !Array.isArray(shares.data)) return reply(503, { error: 'Could not load private links.' });
+      return reply(200, { shares: shares.data.filter(row => row.opens_used < row.open_limit).map(({ id, expires_at, open_limit, opens_used, passphrase_hash }) => ({ id, expiresAt: expires_at, openLimit: open_limit, opensUsed: opens_used, hasPassphrase: Boolean(passphrase_hash) })) });
+    }
+
+    if (route === 'POST /shares') {
+      const token = bearer(event);
+      const ownerId = token ? subject(token) : null;
+      if (!ownerId) return reply(401, { error: 'Sign in to create a private link.' });
+      let input;
+      try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
+      if (typeof input.storyId !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.storyId)) return reply(400, { error: 'Choose a valid story.' });
+      const ttlHours = Number(input.expiresInHours);
+      const openLimit = Number(input.openLimit);
+      if (![1, 24, 168].includes(ttlHours) || ![2, 3].includes(openLimit)) return reply(400, { error: 'Choose an expiry of 1 hour, 1 day, or 7 days, and an open limit of 2 or 3.' });
+      if (input.passphrase !== undefined && (typeof input.passphrase !== 'string' || input.passphrase.length < 6 || input.passphrase.length > 128)) return reply(400, { error: 'Passphrases must be 6 to 128 characters.' });
+      const storyResult = await dataApi(`stories?id=eq.${encodeURIComponent(input.storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=id,is_public&limit=1`, { token });
+      const story = Array.isArray(storyResult.data) ? storyResult.data[0] : null;
+      if (!storyResult.response.ok || !story) return reply(404, { error: 'Story not found.' });
+      if (story.is_public) return reply(409, { error: 'Make this story private before creating a limited-access link.' });
+      const rawToken = randomBytes(32).toString('base64url');
+      const passphraseSalt = input.passphrase ? randomBytes(16).toString('hex') : null;
+      const passphraseHash = input.passphrase ? await passwordDigest(input.passphrase, passphraseSalt) : null;
+      const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000).toISOString();
+      const inserted = await serviceDataApi('story_shares?select=id,expires_at,open_limit,opens_used', { method: 'POST', body: {
+        story_id: input.storyId, owner_id: ownerId, token_hash: sha256(rawToken), passphrase_salt: passphraseSalt,
+        passphrase_hash: passphraseHash, open_limit: openLimit, expires_at: expiresAt,
+      } });
+      if (!inserted.response.ok) return reply(503, { error: 'Could not create the private link. Try again.' });
+      const created = await serviceDataApi(`story_shares?token_hash=eq.${sha256(rawToken)}&select=id&limit=1`);
+      if (!created.response.ok || !created.data?.[0]) return reply(503, { error: 'The link was created but could not be confirmed. Check your active links before retrying.' });
+      return reply(201, { id: created.data[0].id, token: rawToken, expiresAt, openLimit, opensUsed: 0 });
+    }
+
+    if (route === 'DELETE /shares/{id}') {
+      const token = bearer(event);
+      const ownerId = token ? subject(token) : null;
+      const id = event.pathParameters?.id;
+      if (!ownerId) return reply(401, { error: 'Sign in to revoke this link.' });
+      if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return reply(404, { error: 'Link not found.' });
+      const result = await serviceDataApi(`story_shares?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}&revoked_at=is.null`, {
+        method: 'PATCH', body: { revoked_at: new Date().toISOString() },
+      });
+      return result.response.ok ? reply(200, { revoked: true }) : reply(404, { error: 'Link not found.' });
+    }
+
+    if (route === 'POST /shares/unlock') {
+      let input;
+      try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
+      if (typeof input.token !== 'string' || input.token.length < 40 || input.token.length > 128 || (input.passphrase !== undefined && (typeof input.passphrase !== 'string' || input.passphrase.length > 128))) return reply(400, { error: 'Enter a valid private link and passphrase.' });
+      const tokenHash = sha256(input.token);
+      const found = await serviceDataApi(`story_shares?token_hash=eq.${tokenHash}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,passphrase_salt,passphrase_hash,locked_until,opens_used,open_limit,expires_at&limit=1`);
+      const share = Array.isArray(found.data) ? found.data[0] : null;
+      if (!found.response.ok || !share) return reply(404, { error: 'This private link has expired, been revoked, or reached its open limit.' });
+      if (share.locked_until && new Date(share.locked_until) > new Date()) return reply(429, { error: 'Too many incorrect passphrases. Try again in five minutes.' });
+      if (share.passphrase_hash) {
+        const candidate = typeof input.passphrase === 'string' ? await passwordDigest(input.passphrase, share.passphrase_salt) : '';
+        const matches = candidate.length === share.passphrase_hash.length && timingSafeEqual(Buffer.from(candidate), Buffer.from(share.passphrase_hash));
+        if (!matches) {
+          await serviceDataApi('rpc/record_story_share_failure', { method: 'POST', body: { p_share_id: share.id, p_token_hash: tokenHash } });
+          return reply(401, { error: 'That passphrase did not unlock this story.' });
+        }
+      }
+      const sessionToken = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Math.min(Date.now() + 30 * 60 * 1000, Date.parse(share.expires_at))).toISOString();
+      const claimed = await serviceDataApi('rpc/claim_story_share', { method: 'POST', body: {
+        p_share_id: share.id, p_token_hash: tokenHash, p_session_hash: sha256(sessionToken), p_session_expires_at: expiresAt,
+      } });
+      if (!claimed.response.ok || claimed.data !== true) return reply(410, { error: 'This private link has expired, been revoked, or reached its open limit.' });
+      return reply(200, { sessionToken, expiresAt, remainingOpens: Math.max(0, share.open_limit - share.opens_used - 1) });
+    }
+
+    if (route === 'POST /shares/content') {
+      let input;
+      try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
+      const share = await validShareSession(input.sessionToken);
+      if (!share) return reply(401, { error: 'This private viewing session has expired. Unlock the link again.' });
+      const storyResult = await serviceDataApi(`stories?id=eq.${share.story_id}&is_public=eq.false&select=id,owner_id,author_name,title,context,story_text,scenes,media,narration_audio,is_public&limit=1`);
+      const story = Array.isArray(storyResult.data) ? storyResult.data[0] : null;
+      return story ? reply(200, { story }) : reply(404, { error: 'This private story is no longer available.' });
     }
 
     if (route === 'POST /uploads') {
@@ -300,6 +412,20 @@ export async function handler(event) {
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return reply(404, { error: 'Media not found.' });
 
     if (route === 'GET /media/{id}') {
+      const sharedToken = shareBearer(event);
+      if (sharedToken) {
+        const share = await validShareSession(sharedToken);
+        if (!share) return reply(401, { error: 'This private viewing session has expired.' });
+        const asset = await serviceDataApi(`media_assets?id=eq.${encodeURIComponent(id)}&select=object_key&limit=1`);
+        if (!asset.response.ok || !Array.isArray(asset.data) || !asset.data[0]) return reply(404, { error: 'Media not found.' });
+        const storyResult = await serviceDataApi(`stories?id=eq.${share.story_id}&is_public=eq.false&select=media,narration_audio,scenes&limit=1`);
+        const story = Array.isArray(storyResult.data) ? storyResult.data[0] : null;
+        const ids = [...(story?.media || []), story?.narration_audio, ...(story?.scenes || []).map(scene => scene.audio_data)].filter(Boolean);
+        const ownedMedia = await serviceDataApi(`media_assets?id=eq.${encodeURIComponent(id)}&select=id&limit=1`);
+        if (!story || !ids.includes(id) || !ownedMedia.response.ok || !ownedMedia.data?.[0]) return reply(403, { error: 'This media is outside the shared story.' });
+        const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: asset.data[0].object_key }), { expiresIn: 60 });
+        return reply(200, { url });
+      }
       const token = bearer(event);
       const result = await dataApi(`media_assets?id=eq.${encodeURIComponent(id)}&select=object_key&limit=1`, { token });
       if (!result.response.ok || !Array.isArray(result.data) || !result.data[0]) return reply(404, { error: 'Media not found.' });

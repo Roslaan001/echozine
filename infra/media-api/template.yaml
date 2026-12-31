@@ -133,13 +133,43 @@ Resources:
             ApiId: !Ref MediaApi
             Path: /reports/notify
             Method: POST
+        CreateShare:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /shares
+            Method: POST
+        ListShares:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /shares
+            Method: GET
+        RevokeShare:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /shares/{id}
+            Method: DELETE
+        UnlockShare:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /shares/unlock
+            Method: POST
+        ReadSharedStory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref MediaApi
+            Path: /shares/content
+            Method: POST
   MediaApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
         AllowOrigins: [!Ref AllowedOrigin]
         AllowHeaders: [authorization, content-type]
-        AllowMethods: [GET, POST, DELETE, OPTIONS]
+        AllowMethods: [GET, POST, DELETE, OPTIONS, PATCH]
         MaxAge: 600
 
 Outputs:
