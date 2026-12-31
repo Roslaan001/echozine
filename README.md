@@ -4,6 +4,8 @@
 
 EchoZine helps independent visual storytellers shape photos, words, and recorded narration into short, scene-by-scene web stories. Readers can follow the scenes, listen to the creator’s voice, and leave a text or voice note pinned to a specific moment.
 
+The distinctive interaction is the **scene pin**. A reply keeps its scene and position, so the reader can respond to a detail in the story instead of leaving a context-free comment. See [ARCHITECTURE.md](ARCHITECTURE.md) for the data flow and access boundaries.
+
 ## The problem
 
 Photos and voice memos often live in separate apps. Turning them into a story people can move through usually means editing a video, learning a timeline, and exporting another large file. EchoZine offers a lighter format for a personal story: a creator’s words, images, and voice arranged as scenes, shared with one link.
@@ -33,6 +35,17 @@ The public [privacy notice](https://echozine.amplify.app/privacy.html) and [term
 - A private S3 bucket for story images and narration, accessed through a small presigned upload API.
 - Row-level security policies that let readers view public stories while restricting story changes to their authors; signed-in readers can reply to public stories.
 - Browser media APIs for image compression, microphone recording, and playback; browser audio synthesis for ambient textures.
+
+## Quality checks
+
+Run the focused regression tests and production build before deploying:
+
+```sh
+npm test
+npm run build
+```
+
+The automated tests cover recovery from expired narration and scene-photo URLs, and confirm that stories without uploaded narration do not request media URLs. The deployed story flow has also been checked for sign-in, story publishing, public reading, media upload, narration playback, pause/resume, and ambient sound controls.
 
 The AWS Agent Toolkit Amplify skill was installed and used to guide the Amplify Gen 3 configuration, schema, and preview deployment.
 

@@ -1,5 +1,7 @@
 import { initPublishing } from './publishing.js';
 import { getMediaUrl } from './media.js';
+import { installNarrationRecovery } from './narration.js';
+import { resolveSceneImage } from './scene-media.js';
 
 // EchoZine — photo and voice stories
 
@@ -164,7 +166,6 @@ function renderZine() {
   document.getElementById("storyByline").textContent = currentZine.byline || "Created in EchoZine Studio";
   const narration = document.getElementById("storyNarration");
   if (currentZine.narrationUrl) {
-    narration.dataset.failedSource = "";
     narration.src = currentZine.narrationUrl;
     narration.hidden = false;
   }
@@ -200,22 +201,11 @@ function renderZine() {
   selectBeat(0, false);
 }
 
-document.getElementById("storyNarration").addEventListener("error", async event => {
-  const narration = event.currentTarget;
-  const assetId = currentZine?.narrationAssetId;
-  const failedSource = narration.currentSrc || narration.src;
-  if (!assetId || !failedSource || narration.dataset.failedSource === failedSource) return;
-  narration.dataset.failedSource = failedSource;
-  try {
-    const freshUrl = await getMediaUrl(assetId);
-    if (freshUrl && freshUrl !== failedSource) {
-      narration.src = freshUrl;
-      narration.load();
-    }
-  } catch (_) {
-    // Leave native audio controls available to show the media error.
-  }
-});
+installNarrationRecovery(
+  document.getElementById("storyNarration"),
+  () => currentZine?.narrationAssetId,
+  getMediaUrl,
+);
 
 function renderCaptionWords(text, highlightCharIndex = -1) {
   const words = text.split(" ");
@@ -236,7 +226,18 @@ function selectBeat(idx, speakIfPlaying = false) {
   document.querySelectorAll(".beat-card").forEach((el, i) => el.classList.toggle("active", i === idx));
   document.querySelectorAll(".rail-dot").forEach((el, i) => el.classList.toggle("active", i === idx));
 
-  document.getElementById("sceneArt").style.backgroundImage = beat.bg;
+  const sceneArt = document.getElementById("sceneArt");
+  sceneArt.style.backgroundImage = beat.imageAssetId
+    ? (beat.fallbackBg || "linear-gradient(135deg, #182b42, #405c73 55%, #15151d)")
+    : beat.bg;
+  if (beat.imageAssetId) {
+    const storyAtSelection = currentZine;
+    resolveSceneImage(beat, getMediaUrl).then(imageUrl => {
+      if (imageUrl && currentZine === storyAtSelection && currentZine.beats[activeBeatIdx] === beat) {
+        sceneArt.style.backgroundImage = beat.bg;
+      }
+    });
+  }
   document.getElementById("hudChapter").textContent = beat.chapter;
   document.getElementById("hudAmbient").textContent = `Ambient: ${beat.ambient}`;
   renderCaptionWords(`${beat.quote} ${beat.body}`, -1);

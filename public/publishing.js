@@ -246,6 +246,7 @@ async function toPublicStory(row) {
       imageData: imageUrl,
       imageAssetId: isMediaAssetId(media[index]) ? media[index] : null,
       bg: imageUrl ? `url("${imageUrl}")` : moods[index % moods.length],
+      fallbackBg: moods[index % moods.length],
       pins: [],
     };
   }));
@@ -351,11 +352,13 @@ async function loadMyStories() {
           binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
         }
         uploadedId = await uploadMedia(`data:${file.type};base64,${btoa(binary)}`);
-        const { error: updateError } = await backend.from('stories')
+        const { data: savedStory, error: updateError } = await backend.from('stories')
           .update({ narration_audio: uploadedId })
           .eq('id', story.id)
-          .eq('owner_id', currentUser.id);
-        if (updateError) throw updateError;
+          .eq('owner_id', currentUser.id)
+          .select('id')
+          .single();
+        if (updateError || !savedStory) throw updateError || new Error('This story could not be updated.');
         if (story.narration_audio && isMediaAssetId(story.narration_audio)) {
           await deleteMedia(story.narration_audio).catch(() => {});
         }
