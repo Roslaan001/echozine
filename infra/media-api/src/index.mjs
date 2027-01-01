@@ -1,11 +1,11 @@
-import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { SignatureV4 } from '@smithy/signature-v4';
 import { signedInUserIdMatches } from './identity.mjs';
+import { hashPassphrase, verifyPassphrase } from './passphrase.mjs';
 
 const require = createRequire(import.meta.url);
 const { defaultProvider } = require('@aws-sdk/credential-provider-node');
@@ -18,7 +18,6 @@ const moderationTopicArn = process.env.MODERATION_TOPIC_ARN;
 const region = process.env.AWS_REGION || 'us-east-2';
 const credentials = defaultProvider();
 const maxSizeBytes = 10 * 1024 * 1024;
-const scrypt = promisify(scryptCallback);
 const contentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg']);
 
 function reply(statusCode, body) {
@@ -48,7 +47,6 @@ function viewerBearer(event) {
   return value.startsWith('Bearer ') ? value.slice(7) : null;
 }
 function sha256(value) { return createHash('sha256').update(value).digest('hex'); }
-async function passwordDigest(password, salt) { return Buffer.from(await scrypt(password, Buffer.from(salt, 'hex'), 32)).toString('hex'); }
 
 class NodeHash {
   constructor(secret) {
@@ -264,7 +262,7 @@ export async function handler(event) {
       if (story.is_public) return reply(409, { error: 'Make this story private before creating a limited-access link.' });
       const rawToken = randomBytes(32).toString('base64url');
       const passphraseSalt = input.passphrase ? randomBytes(16).toString('hex') : null;
-      const passphraseHash = input.passphrase ? await passwordDigest(input.passphrase, passphraseSalt) : null;
+      const passphraseHash = input.passphrase ? await hashPassphrase(input.passphrase, passphraseSalt) : null;
       const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000).toISOString();
       const inserted = await serviceDataApi('story_shares?select=id,expires_at,open_limit,opens_used', { method: 'POST', body: {
         story_id: input.storyId, owner_id: ownerId, token_hash: sha256(rawToken), passphrase_salt: passphraseSalt,
@@ -311,9 +309,7 @@ export async function handler(event) {
       if (share.invitee_email && !await invitedViewerAllowed(bearer(event), share)) return reply(403, { error: 'Sign in with the verified email address this private link was sent to.' });
       if (share.locked_until && new Date(share.locked_until) > new Date()) return reply(429, { error: 'Too many incorrect passphrases. Try again in five minutes.' });
       if (share.passphrase_hash) {
-        const candidate = typeof input.passphrase === 'string' ? await passwordDigest(input.passphrase, share.passphrase_salt) : '';
-        const matches = candidate.length === share.passphrase_hash.length && timingSafeEqual(Buffer.from(candidate), Buffer.from(share.passphrase_hash));
-        if (!matches) {
+        if (!await verifyPassphrase(input.passphrase, share.passphrase_salt, share.passphrase_hash)) {
           await serviceDataApi('rpc/record_story_share_failure', { method: 'POST', body: { p_share_id: share.id, p_token_hash: tokenHash } });
           return reply(401, { error: 'That passphrase did not unlock this story.' });
         }
