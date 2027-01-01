@@ -5,6 +5,7 @@ import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, S3Client }
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { SignatureV4 } from '@smithy/signature-v4';
+import { signedInUserIdMatches } from './identity.mjs';
 
 const require = createRequire(import.meta.url);
 const { defaultProvider } = require('@aws-sdk/credential-provider-node');
@@ -83,7 +84,9 @@ async function verifyPassword(email, password, currentUserId) {
     body: JSON.stringify({ email, password }),
   });
   if (!response.ok) return false;
-  return typeof currentUserId === 'string' && currentUserId.length > 0;
+  let result;
+  try { result = await response.json(); } catch { return false; }
+  return signedInUserIdMatches(result, currentUserId);
 }
 
 async function dataApi(path, { method = 'GET', token, body, prefer, range } = {}) {
