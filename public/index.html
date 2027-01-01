@@ -165,7 +165,10 @@
       <label class="field-label" for="privateShareExpiry">Link expires</label>
       <select id="privateShareExpiry" class="text-input"><option value="1">In 1 hour</option><option value="24" selected>In 1 day</option><option value="168">In 7 days</option></select>
       <label class="field-label" for="privateShareLimit">Successful opens</label>
-      <select id="privateShareLimit" class="text-input"><option value="2">Up to 2</option><option value="3" selected>Up to 3</option></select>
+      <select id="privateShareLimit" class="text-input"><option value="1">One invited recipient</option><option value="2">Up to 2</option><option value="3" selected>Up to 3</option></select>
+      <label class="field-label" for="privateShareInviteEmail">Invite a verified email (optional)</label>
+      <input id="privateShareInviteEmail" class="text-input" type="email" maxlength="254" autocomplete="off" placeholder="reader@example.com" />
+      <p class="settings-help">Invited links open only when the reader is signed in with this verified address. Copy and send the link yourself.</p>
       <label class="field-label" for="privateSharePassphrase">Passphrase (optional)</label>
       <input id="privateSharePassphrase" class="text-input" type="password" minlength="6" maxlength="128" autocomplete="new-password" />
       <p class="settings-help">Anyone who receives the link can use one opening. Use a passphrase for an extra check.</p>
@@ -239,6 +242,10 @@
         <span class="eyebrow" id="storySlug"></span>
         <h2 id="storyTitle"></h2>
         <p class="byline" id="storyByline"></p><audio id="storyNarration" class="story-narration" controls hidden aria-label="Creator narration"></audio>
+        <details id="narrationTranscriptDetails" class="narration-transcript" hidden>
+          <summary>Read narration transcript</summary>
+          <p id="narrationTranscriptText"></p>
+        </details>
       </div>
 
       <div id="beatsContainer" class="beats-container"></div>
@@ -288,6 +295,8 @@
       <div class="studio-grid">
         <div class="studio-panel">
           <h3>1. Name the memory</h3>
+          <p id="draftStatus" class="publish-status" aria-live="polite">Drafts save in this browser as you work.</p>
+          <button id="discardDraft" class="text-link" type="button">Discard saved draft</button>
           <label class="field-label" for="studioTitle">Story title</label>
           <input id="studioTitle" class="text-input" type="text" maxlength="120" placeholder="Give your story a title" />
           <label class="field-label" for="studioPlace">Place or context</label>
@@ -315,6 +324,9 @@
             <button id="btnRecordStudio" class="ghost-btn">Record narration</button>
             <button id="btnGenerateZine" class="primary-btn">Create story preview</button>
           </div>
+          <label class="field-label" for="studioNarrationTranscript">Narration transcript (optional)</label>
+          <textarea id="studioNarrationTranscript" class="text-area" rows="3" maxlength="12000" placeholder="Add the spoken words so readers can read your narration"></textarea>
+          <p class="settings-help">This text appears below the audio player as a readable transcript.</p>
         </div>
 
         <div class="studio-panel pipeline-panel">

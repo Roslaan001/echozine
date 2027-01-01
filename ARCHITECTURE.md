@@ -30,7 +30,8 @@ flowchart LR
 3. The story row stores media asset IDs and scene data in PostgreSQL. It does not store the media bytes.
 4. Row-level security controls which stories can be read and which records an account can change. Public readers can read public stories. Only the owner can change a story. A signed-in reader can create a reply to a public story.
 5. A reply stores `scene_index`, `x`, and `y`, along with optional text or voice media. The reader can return to the exact scene and location that received the reply.
-6. For a private share, the creator sets an expiry, a two- or three-unlock cap, and optionally a passphrase. The media API hashes the random link secret and salted-hashes the passphrase. An atomic database function claims one successful unlock and creates a short-lived viewing session. Private story content and media are returned only while the share and session remain valid.
+6. For a private share, the creator sets an expiry, a two- or three-unlock cap, optionally binds the one-use link to a verified email, and can add a passphrase. The media API hashes the random link secret and salted-hashes the passphrase. An atomic database function claims one successful unlock and creates a short-lived viewing session. Private story content and media are returned only while the share and session remain valid. Email-bound invites are checked by Amplify Auth claims and a recipient-only row-level security policy. The creator copies and sends the invite link themselves.
+7. The studio autosaves its draft to browser storage, including the compressed photos and recorded audio, without sending draft content to the backend. A creator can add narration transcript text to a story. Readers see it in a collapsible, screen-reader-accessible block below the audio player.
 
 ## Security boundaries
 
@@ -40,6 +41,7 @@ flowchart LR
 - Media types and upload size are checked before a signed upload is issued. Uploads are limited to 10 MB per object.
 - Share rows and sessions have no browser grants. The media API checks the creator's account before creating or revoking a share, and validates the session against the share before returning private content or a media URL.
 - A limited-access link counts successful unlocks. It does not identify unique people. A recipient can reuse a session in the same browser tab until it expires, and already-issued media URLs remain usable for up to one minute.
+- Browser drafts are local to that browser and are not synchronized across devices. Clearing browser site data removes the draft. A recipient-specific invite requires a verified account using the invited email address.
 - S3 objects continue using S3-managed AES-256 encryption at rest. Customer-managed KMS keys are not needed for expiry, open limits, or passphrase checks.
 
 ## Reliability choices

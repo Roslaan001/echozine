@@ -24,7 +24,9 @@ The app starts without prefilled stories. Use stories, images, and recordings yo
 3. Create an account and choose whether the story is public or private. Amplify stores each saved story and its scene data in managed PostgreSQL.
 4. Share the story link. Readers can add a text or recorded voice response pinned to a position in a scene.
 
-Public stories can be opened by anyone with the link. Private stories are available to their signed-in owner and can also be shared through a limited-access link. A creator can set a 1-hour, 1-day, or 7-day expiry, allow two or three successful unlocks, and require an optional passphrase. Each successful unlock uses one opening. The link secret is stored only as a SHA-256 hash, passphrases are stored as salted scrypt hashes, and private story data is served through the media API after it validates a short-lived viewing session. Existing private links can be revoked from Settings. The open limit counts successful unlocks, so it limits uses rather than proving how many distinct people viewed a story.
+Public stories can be opened by anyone with the link. Private stories are available to their signed-in owner and can also be shared through a limited-access link. A creator can set a 1-hour, 1-day, or 7-day expiry, allow two or three successful unlocks, or bind a one-use link to a recipient's verified email. The creator copies and sends invite links themselves. Links can also require an optional passphrase. Each successful unlock uses one opening. The link secret is stored only as a SHA-256 hash, passphrases are stored as salted scrypt hashes, and private story data is served through the media API after it validates a short-lived viewing session. Existing private links can be revoked from Settings. The open limit counts successful unlocks, so it limits uses rather than proving how many distinct people viewed a story.
+
+Story Studio autosaves a draft in the current browser, including compressed photos and recorded narration, and restores it when the creator returns to that browser. Draft data stays local until the creator saves a story. Creators can add a text transcript for narration, which readers can expand below the audio player.
 
 Saving a story and leaving a lasting response require a verified email account and a password of at least 9 characters. Password reset is available from the sign-in panel. Signed-in readers can report a public story once. Reports appear in the EchoZine moderation queue and to the story owner. Moderators can review reports and make stories private. Settings supports account deletion, including the account's stories, replies, and uploaded media. Stories open from a creator's link.
 
@@ -36,6 +38,7 @@ The public [privacy notice](https://echozine.amplify.app/privacy.html) and [term
 - AWS Amplify Gen 3 hosting, email/password sign-in, managed PostgreSQL, and a PostgREST-compatible data API.
 - A private S3 bucket for story images and narration, accessed through a small presigned upload API.
 - A server-only private-sharing API with atomic open-count enforcement, expiry, revocation, passphrase checks, and short-lived sessions for private story content and media.
+- Verified-email invitations that use Amplify Auth identity claims and row-level security to restrict an invite to the recipient's verified address.
 - Row-level security policies that let readers view public stories while restricting story changes to their authors; signed-in readers can reply to public stories.
 - Browser media APIs for image compression, microphone recording, and playback; browser audio synthesis for ambient textures.
 
@@ -48,7 +51,7 @@ npm test
 npm run build
 ```
 
-The automated tests cover recovery from expired narration and scene-photo URLs, and confirm that stories without uploaded narration do not request media URLs. The deployed story flow has also been checked for sign-in, story publishing, public reading, media upload, narration playback, pause/resume, and ambient sound controls.
+The automated tests cover recovery from expired narration and scene-photo URLs, and confirm that stories without uploaded narration do not request media URLs. Preview deployment checks confirmed the new migration and API guards. A browser smoke check verified that an unsaved draft survives a reload. The signed-in invitation and story publishing paths still need an authenticated preview test.
 
 The AWS Agent Toolkit Amplify skill was installed and used to guide the Amplify Gen 3 configuration, schema, and preview deployment.
 

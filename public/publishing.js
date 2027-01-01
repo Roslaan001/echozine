@@ -24,7 +24,7 @@ async function refreshPrivateShares() {
       const heading = document.createElement('strong');
       heading.textContent = `${share.openLimit - share.opensUsed} of ${share.openLimit} opens left`;
       const expiry = document.createElement('span');
-      expiry.textContent = `Expires ${new Date(share.expiresAt).toLocaleString()}${share.hasPassphrase ? ' · passphrase protected' : ''}`;
+      expiry.textContent = `${share.inviteeEmail ? `Invited to ${share.inviteeEmail} · ` : ''}Expires ${new Date(share.expiresAt).toLocaleString()}${share.hasPassphrase ? ' · passphrase protected' : ''}`;
       details.append(heading, expiry);
       const revoke = document.createElement('button');
       revoke.type = 'button'; revoke.className = 'danger-btn'; revoke.textContent = 'Revoke';
@@ -291,6 +291,7 @@ async function toPublicStory(row, mediaResolver = getMediaUrl) {
     byline: `${row.author_name || 'EchoZine creator'} · published story`,
     narrationUrl: row.narration_audio ? await mediaResolver(row.narration_audio) : null,
     narrationAssetId: isMediaAssetId(row.narration_audio) ? row.narration_audio : null,
+    narrationTranscript: row.narration_transcript || '',
     beats,
   };
 }
@@ -328,7 +329,7 @@ async function loadMyStories() {
     return;
   }
   const { data, error } = await backend.from('stories')
-    .select('id,title,is_public,created_at,narration_audio')
+      .select('id,title,is_public,created_at,narration_audio,narration_transcript')
     .eq('owner_id', currentUser.id)
     .order('created_at', { ascending: false });
   if (error) {
@@ -348,6 +349,30 @@ async function loadMyStories() {
     const visibility = document.createElement('span');
     visibility.textContent = story.is_public ? 'Public' : 'Private';
     details.append(title, visibility);
+    if (story.narration_audio) {
+      const transcript = document.createElement('textarea');
+      transcript.className = 'text-area story-transcript-input';
+      transcript.rows = 2;
+      transcript.maxLength = 12000;
+      transcript.value = story.narration_transcript || '';
+      transcript.setAttribute('aria-label', `Narration transcript for ${story.title}`);
+      transcript.placeholder = 'Optional narration transcript';
+      const saveTranscript = document.createElement('button');
+      saveTranscript.className = 'ghost-btn';
+      saveTranscript.type = 'button';
+      saveTranscript.textContent = 'Save transcript';
+      saveTranscript.addEventListener('click', async () => {
+        saveTranscript.disabled = true;
+        try {
+          const { error } = await backend.from('stories').update({ narration_transcript: transcript.value.trim() })
+            .eq('id', story.id).eq('owner_id', currentUser.id).select('id').single();
+          if (error) throw error;
+          setMessage('Narration transcript saved.');
+        } catch { setMessage('Could not save the narration transcript. Try again.', 'error'); }
+        finally { saveTranscript.disabled = false; }
+      });
+      details.append(transcript, saveTranscript);
+    }
     const open = document.createElement('button');
     open.className = 'ghost-btn';
     open.type = 'button';
@@ -367,6 +392,7 @@ async function loadMyStories() {
       shareTargetStoryId = story.id;
       activeCreatedShareId = null;
       $('privateShareForm').reset();
+      $('privateShareLimit').disabled = false;
       $('privateShareResult').classList.add('hidden');
       $('privateShareStatus').textContent = '';
       $('createPrivateShare').classList.remove('hidden');
@@ -414,6 +440,7 @@ async function loadMyStories() {
         story.narration_audio = uploadedId;
         attach.textContent = 'Replace voice';
         setMessage('Narration attached. Open the story to hear it.', 'success');
+        void loadMyStories();
       } catch (uploadError) {
         if (uploadedId) await deleteMedia(uploadedId).catch(() => {});
         setMessage(uploadError.message || 'Narration could not be attached. Try again.', 'error');
@@ -427,6 +454,13 @@ async function loadMyStories() {
 }
 
 export function initPublishing({ getStory, setStory }) {
+  $('privateShareInviteEmail').addEventListener('input', event => {
+    const hasInvite = Boolean(event.currentTarget.value.trim());
+    $('privateShareLimit').disabled = hasInvite;
+    if (hasInvite) $('privateShareLimit').value = '1';
+    else if ($('privateShareLimit').value === '1') $('privateShareLimit').value = '3';
+      $('privateShareStatus').textContent = hasInvite ? 'This link will allow one successful unlock by the verified invited email.' : '';
+  });
   $('closePrivateShare').addEventListener('click', () => $('privateShareDialog').close());
   $('privateShareForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -440,6 +474,7 @@ export function initPublishing({ getStory, setStory }) {
         expiresInHours: Number($('privateShareExpiry').value),
         openLimit: Number($('privateShareLimit').value),
         passphrase: $('privateSharePassphrase').value,
+        inviteeEmail: $('privateShareInviteEmail').value.trim().toLowerCase() || undefined,
       });
       activeCreatedShareId = result.id;
       const url = new URL('/', window.location.origin);
@@ -447,7 +482,9 @@ export function initPublishing({ getStory, setStory }) {
       url.hash = `share=${encodeURIComponent(result.token)}`;
       $('privateShareUrl').value = url.toString();
       $('privateShareResult').classList.remove('hidden');
-      $('privateShareStatus').textContent = `Link created. It expires ${new Date(result.expiresAt).toLocaleString()} after up to ${result.openLimit} successful unlocks.`;
+      $('privateShareStatus').textContent = result.inviteeEmail
+        ? `Invite link created for ${result.inviteeEmail}. It expires ${new Date(result.expiresAt).toLocaleString()} after one successful unlock. Copy and send it to that address.`
+        : `Link created. It expires ${new Date(result.expiresAt).toLocaleString()} after up to ${result.openLimit} successful unlocks.`;
       $('createPrivateShare').classList.add('hidden');
       $('privateSharePassphrase').value = '';
       void refreshPrivateShares();
@@ -906,6 +943,7 @@ export function initPublishing({ getStory, setStory }) {
       })),
       media,
       narration_audio: narration,
+      narration_transcript: ($('studioNarrationTranscript').value.trim() || story.narrationTranscript || '').slice(0, 12000),
       is_public: $('publishPublic').checked,
     };
     setMessage('Saving your story…');
@@ -914,6 +952,8 @@ export function initPublishing({ getStory, setStory }) {
       if (error) throw error;
       const published = { ...story, id: data.id, byline: `${payload.author_name} · published story` };
       setStory(published);
+      localStorage.removeItem('echozine.storyDraft.v1');
+      $('draftStatus').textContent = 'Story saved. The local draft was cleared.';
       loadedStory = { id: data.id, owner_id: currentUser.id, is_public: payload.is_public, media, narration_audio: narration };
       renderStoryOwnerActions();
       const link = new URL(window.location.href);
@@ -1090,7 +1130,7 @@ export function initPublishing({ getStory, setStory }) {
   if (!sharedId) return;
   const storyId = sharedId;
   sessionPromise.then(async () => {
-    const { data, error } = await backend.from('stories').select('id,owner_id,author_name,title,context,story_text,scenes,media,narration_audio,is_public')
+  const { data, error } = await backend.from('stories').select('id,owner_id,author_name,title,context,story_text,scenes,media,narration_audio,narration_transcript,is_public')
       .eq('id', storyId).maybeSingle();
     if (error) {
       showUnavailableStory('We could not open this story. Try the link again in a moment.');

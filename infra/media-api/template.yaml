@@ -168,7 +168,7 @@ Resources:
     Properties:
       CorsConfiguration:
         AllowOrigins: [!Ref AllowedOrigin]
-        AllowHeaders: [authorization, content-type]
+        AllowHeaders: [authorization, content-type, x-echozine-viewer]
         AllowMethods: [GET, POST, DELETE, OPTIONS, PATCH]
         MaxAge: 600
 

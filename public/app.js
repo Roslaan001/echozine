@@ -51,6 +51,81 @@ let studioRecordingStream = null;
 let studioStopTimer = null;
 let selectedMood = "rain";
 let pendingPinCoords = { x: 50, y: 45 };
+const draftStorageKey = "echozine.storyDraft.v1";
+let draftSaveTimer = null;
+
+function queueDraftSave() {
+  const status = document.getElementById("draftStatus");
+  if (!status) return;
+  status.textContent = "Saving draft…";
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(() => {
+    const draft = {
+      title: document.getElementById("studioTitle").value,
+      place: document.getElementById("studioPlace").value,
+      storyText: document.getElementById("studioTranscript").value,
+      narrationTranscript: document.getElementById("studioNarrationTranscript").value,
+      mood: selectedMood,
+      photos: studioImageData,
+      narrationData: studioRecordingData,
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      if (!draft.title && !draft.place && !draft.storyText && !draft.narrationTranscript && !draft.photos.length && !draft.narrationData) {
+        localStorage.removeItem(draftStorageKey);
+        status.textContent = "Drafts save in this browser as you work.";
+        return;
+      }
+      localStorage.setItem(draftStorageKey, JSON.stringify(draft));
+      status.textContent = `Draft saved in this browser at ${new Date(draft.savedAt).toLocaleTimeString()}.`;
+    } catch {
+      status.textContent = "This draft is too large for browser storage. Remove a photo or shorter audio clip, then try again.";
+    }
+  }, 500);
+}
+
+function restoreLocalDraft() {
+  const status = document.getElementById("draftStatus");
+  try {
+    const saved = localStorage.getItem(draftStorageKey);
+    if (!saved) return;
+    const draft = JSON.parse(saved);
+    document.getElementById("studioTitle").value = draft.title || "";
+    document.getElementById("studioPlace").value = draft.place || "";
+    document.getElementById("studioTranscript").value = draft.storyText || "";
+    document.getElementById("studioNarrationTranscript").value = draft.narrationTranscript || "";
+    selectedMood = ["rain", "cafe", "night"].includes(draft.mood) ? draft.mood : "rain";
+    document.querySelectorAll("#moodPills .pill").forEach(pill => pill.classList.toggle("active", pill.dataset.mood === selectedMood));
+    studioImageData = Array.isArray(draft.photos) ? draft.photos.slice(0, 6) : [];
+    studioPhotos = studioImageData.map(dataUrl => `url("${dataUrl}")`);
+    const strip = document.getElementById("photoPreviewStrip");
+    strip.replaceChildren();
+    for (const dataUrl of studioImageData) {
+      const image = document.createElement("img");
+      image.src = dataUrl;
+      image.alt = "Saved story image preview";
+      strip.append(image);
+    }
+    document.getElementById("photoUploadLabel").textContent = studioImageData.length
+      ? `${studioImageData.length} photo(s) ready`
+      : "Click to add up to 6 photos";
+    if (typeof draft.narrationData === "string" && draft.narrationData.startsWith("data:")) {
+      studioRecordingData = draft.narrationData;
+      void fetch(studioRecordingData).then(response => response.blob()).then(blob => {
+        studioRecordingUrl = URL.createObjectURL(blob);
+        document.getElementById("btnRecordStudio").textContent = "✓ Saved narration · record again";
+      }).catch(() => {});
+    }
+    if (status) status.textContent = `Draft restored from ${new Date(draft.savedAt || Date.now()).toLocaleString()}.`;
+  } catch {
+    if (status) status.textContent = "A saved draft could not be restored. It remains in this browser.";
+  }
+}
+
+function clearSavedDraft(message = "Draft discarded from this browser.") {
+  localStorage.removeItem(draftStorageKey);
+  document.getElementById("draftStatus").textContent = message;
+}
 
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -156,6 +231,7 @@ function renderZine() {
     narration.pause();
     narration.removeAttribute("src");
     narration.hidden = true;
+    document.getElementById("narrationTranscriptDetails").hidden = true;
     document.getElementById("beatsContainer").replaceChildren();
     document.getElementById("progressRail").replaceChildren();
     document.getElementById("sceneArt").style.background = "";
@@ -172,6 +248,10 @@ function renderZine() {
     narration.hidden = false;
   }
   else { narration.pause(); narration.removeAttribute("src"); narration.hidden = true; }
+  const transcriptDetails = document.getElementById("narrationTranscriptDetails");
+  const narrationTranscript = currentZine.narrationTranscript?.trim() || "";
+  transcriptDetails.hidden = !currentZine.narrationUrl || !narrationTranscript;
+  document.getElementById("narrationTranscriptText").textContent = narrationTranscript;
 
   const container = document.getElementById("beatsContainer");
   const rail = document.getElementById("progressRail");
@@ -503,6 +583,7 @@ document.querySelectorAll("#moodPills .pill").forEach(pill => {
     document.querySelectorAll("#moodPills .pill").forEach(p => p.classList.remove("active"));
     pill.classList.add("active");
     selectedMood = pill.dataset.mood;
+    queueDraftSave();
   });
 });
 
@@ -526,6 +607,7 @@ document.getElementById("photoUpload").addEventListener("change", async (e) => {
     }
   }
   document.getElementById("photoUploadLabel").textContent = `${studioPhotos.length} photo(s) ready`;
+  queueDraftSave();
 });
 
 document.getElementById("btnRecordStudio").addEventListener("click", async () => {
@@ -550,12 +632,15 @@ document.getElementById("btnRecordStudio").addEventListener("click", async () =>
         if (studioRecordingData.length > 360000) {
           studioRecordingData = null;
           button.textContent = "Narration is too long · record a shorter clip";
+          queueDraftSave();
         } else {
           button.textContent = "✓ Narration recorded · record again";
+          queueDraftSave();
         }
       } catch {
         studioRecordingData = null;
         button.textContent = "Narration ready for this session";
+        queueDraftSave();
       }
       studioRecordingStream?.getTracks().forEach(track => track.stop());
       studioRecordingStream = null;
@@ -605,6 +690,7 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
     byline: "Created in EchoZine Studio · local browser preview",
     narrationUrl: studioRecordingUrl,
     narrationData: studioRecordingData,
+    narrationTranscript: document.getElementById("studioNarrationTranscript").value.trim(),
     beats: sentences.map((sentence, idx) => ({
       id: `gen-${idx}`,
       chapter: `Scene ${idx + 1} / ${sentences.length}`,
@@ -626,6 +712,30 @@ document.getElementById("btnGenerateZine").addEventListener("click", () => {
   resultBox.classList.remove("hidden");
 });
 
+for (const fieldId of ["studioTitle", "studioPlace", "studioTranscript", "studioNarrationTranscript"]) {
+  document.getElementById(fieldId).addEventListener("input", queueDraftSave);
+}
+
+document.getElementById("discardDraft").addEventListener("click", () => {
+  if (!window.confirm("Discard the saved draft and clear these studio fields?")) return;
+  document.getElementById("studioTitle").value = "";
+  document.getElementById("studioPlace").value = "";
+  document.getElementById("studioTranscript").value = "";
+  document.getElementById("studioNarrationTranscript").value = "";
+  document.getElementById("photoUpload").value = "";
+  document.getElementById("photoPreviewStrip").replaceChildren();
+  document.getElementById("photoUploadLabel").textContent = "Click to add up to 6 photos";
+  studioImageData = [];
+  studioPhotos = [];
+  if (studioRecordingUrl) URL.revokeObjectURL(studioRecordingUrl);
+  studioRecordingUrl = null;
+  studioRecordingData = null;
+  document.getElementById("btnRecordStudio").textContent = "Record narration";
+  selectedMood = "rain";
+  document.querySelectorAll("#moodPills .pill").forEach(pill => pill.classList.toggle("active", pill.dataset.mood === selectedMood));
+  clearSavedDraft();
+});
+
 document.getElementById("btnOpenGenerated").addEventListener("click", () => {
   renderZine();
   switchView("reader");
@@ -642,6 +752,7 @@ window.addEventListener("scroll", () => {
   if (closest !== activeBeatIdx) selectBeat(closest, false);
 });
 
+restoreLocalDraft();
 renderZine();
 initPublishing({
   getStory: () => currentZine,

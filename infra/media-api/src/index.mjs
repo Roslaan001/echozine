@@ -42,6 +42,10 @@ function shareBearer(event) {
   const value = event.headers?.authorization || event.headers?.Authorization || '';
   return value.startsWith('Share ') ? value.slice(6) : null;
 }
+function viewerBearer(event) {
+  const value = event.headers?.['x-echozine-viewer'] || event.headers?.['X-EchoZine-Viewer'] || '';
+  return value.startsWith('Bearer ') ? value.slice(7) : null;
+}
 function sha256(value) { return createHash('sha256').update(value).digest('hex'); }
 async function passwordDigest(password, salt) { return Buffer.from(await scrypt(password, Buffer.from(salt, 'hex'), 32)).toString('hex'); }
 
@@ -112,8 +116,16 @@ async function validShareSession(sessionToken) {
   if (typeof sessionToken !== 'string' || sessionToken.length < 32 || sessionToken.length > 256) return null;
   const session = await serviceDataApi(`story_share_sessions?session_hash=eq.${sha256(sessionToken)}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=share_id,expires_at&limit=1`);
   if (!session.response.ok || !Array.isArray(session.data) || !session.data[0]) return null;
-  const share = await serviceDataApi(`story_shares?id=eq.${session.data[0].share_id}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,story_id,opens_used,open_limit&limit=1`);
+  const share = await serviceDataApi(`story_shares?id=eq.${session.data[0].share_id}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,story_id,opens_used,open_limit,invitee_email&limit=1`);
   return share.response.ok && Array.isArray(share.data) ? share.data[0] || null : null;
+}
+
+async function invitedViewerAllowed(token, share) {
+  if (!share.invitee_email) return true;
+  const identity = token ? tokenClaims(token) : null;
+  if (!identity || identity.email_verified !== true || typeof identity.email !== 'string' || identity.email.toLowerCase() !== share.invitee_email) return false;
+  const invite = await dataApi(`story_share_invites?share_id=eq.${encodeURIComponent(share.id)}&select=share_id&limit=1`, { token });
+  return invite.response.ok && Array.isArray(invite.data) && invite.data.length === 1;
 }
 
 export async function handler(event) {
@@ -225,9 +237,9 @@ export async function handler(event) {
       if (!storyId || !/^[0-9a-f-]{36}$/i.test(storyId)) return reply(400, { error: 'Choose a valid story.' });
       const storyResult = await dataApi(`stories?id=eq.${encodeURIComponent(storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=id&limit=1`, { token });
       if (!storyResult.response.ok || !storyResult.data?.[0]) return reply(404, { error: 'Story not found.' });
-      const shares = await serviceDataApi(`story_shares?story_id=eq.${encodeURIComponent(storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,expires_at,open_limit,opens_used,passphrase_hash&order=created_at.desc`);
+      const shares = await serviceDataApi(`story_shares?story_id=eq.${encodeURIComponent(storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,expires_at,open_limit,opens_used,passphrase_hash,invitee_email&order=created_at.desc`);
       if (!shares.response.ok || !Array.isArray(shares.data)) return reply(503, { error: 'Could not load private links.' });
-      return reply(200, { shares: shares.data.filter(row => row.opens_used < row.open_limit).map(({ id, expires_at, open_limit, opens_used, passphrase_hash }) => ({ id, expiresAt: expires_at, openLimit: open_limit, opensUsed: opens_used, hasPassphrase: Boolean(passphrase_hash) })) });
+      return reply(200, { shares: shares.data.map(({ id, expires_at, open_limit, opens_used, passphrase_hash, invitee_email }) => ({ id, expiresAt: expires_at, openLimit: open_limit, opensUsed: opens_used, hasPassphrase: Boolean(passphrase_hash), inviteeEmail: invitee_email })) });
     }
 
     if (route === 'POST /shares') {
@@ -238,8 +250,10 @@ export async function handler(event) {
       try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
       if (typeof input.storyId !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.storyId)) return reply(400, { error: 'Choose a valid story.' });
       const ttlHours = Number(input.expiresInHours);
-      const openLimit = Number(input.openLimit);
-      if (![1, 24, 168].includes(ttlHours) || ![2, 3].includes(openLimit)) return reply(400, { error: 'Choose an expiry of 1 hour, 1 day, or 7 days, and an open limit of 2 or 3.' });
+      const inviteeEmail = typeof input.inviteeEmail === 'string' && input.inviteeEmail.trim() ? input.inviteeEmail.trim().toLowerCase() : null;
+      if (inviteeEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteeEmail)) return reply(400, { error: 'Enter a valid recipient email.' });
+      const openLimit = inviteeEmail ? 1 : Number(input.openLimit);
+      if (![1, 24, 168].includes(ttlHours) || (!inviteeEmail && ![2, 3].includes(openLimit))) return reply(400, { error: 'Choose an expiry of 1 hour, 1 day, or 7 days, and an open limit of 2 or 3.' });
       if (input.passphrase !== undefined && (typeof input.passphrase !== 'string' || input.passphrase.length < 6 || input.passphrase.length > 128)) return reply(400, { error: 'Passphrases must be 6 to 128 characters.' });
       const storyResult = await dataApi(`stories?id=eq.${encodeURIComponent(input.storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=id,is_public&limit=1`, { token });
       const story = Array.isArray(storyResult.data) ? storyResult.data[0] : null;
@@ -251,12 +265,19 @@ export async function handler(event) {
       const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000).toISOString();
       const inserted = await serviceDataApi('story_shares?select=id,expires_at,open_limit,opens_used', { method: 'POST', body: {
         story_id: input.storyId, owner_id: ownerId, token_hash: sha256(rawToken), passphrase_salt: passphraseSalt,
-        passphrase_hash: passphraseHash, open_limit: openLimit, expires_at: expiresAt,
+        passphrase_hash: passphraseHash, invitee_email: inviteeEmail, open_limit: openLimit, expires_at: expiresAt,
       } });
       if (!inserted.response.ok) return reply(503, { error: 'Could not create the private link. Try again.' });
       const created = await serviceDataApi(`story_shares?token_hash=eq.${sha256(rawToken)}&select=id&limit=1`);
       if (!created.response.ok || !created.data?.[0]) return reply(503, { error: 'The link was created but could not be confirmed. Check your active links before retrying.' });
-      return reply(201, { id: created.data[0].id, token: rawToken, expiresAt, openLimit, opensUsed: 0 });
+      if (inviteeEmail) {
+        const invited = await serviceDataApi('story_share_invites', { method: 'POST', body: { share_id: created.data[0].id, invitee_email: inviteeEmail } });
+        if (!invited.response.ok) {
+          await serviceDataApi(`story_shares?id=eq.${created.data[0].id}`, { method: 'DELETE' });
+          return reply(503, { error: 'Could not lock the link to the invited email. No invite was created.' });
+        }
+      }
+      return reply(201, { id: created.data[0].id, token: rawToken, expiresAt, openLimit, opensUsed: 0, inviteeEmail });
     }
 
     if (route === 'DELETE /shares/{id}') {
@@ -265,6 +286,11 @@ export async function handler(event) {
       const id = event.pathParameters?.id;
       if (!ownerId) return reply(401, { error: 'Sign in to revoke this link.' });
       if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return reply(404, { error: 'Link not found.' });
+      const share = await serviceDataApi(`story_shares?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=story_id&limit=1`);
+      const storyId = Array.isArray(share.data) ? share.data[0]?.story_id : null;
+      if (!share.response.ok || !storyId) return reply(404, { error: 'Link not found.' });
+      const verifiedOwner = await dataApi(`stories?id=eq.${encodeURIComponent(storyId)}&owner_id=eq.${encodeURIComponent(ownerId)}&select=id&limit=1`, { token });
+      if (!verifiedOwner.response.ok || !verifiedOwner.data?.[0]) return reply(401, { error: 'Sign in again to revoke this link.' });
       const result = await serviceDataApi(`story_shares?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}&revoked_at=is.null`, {
         method: 'PATCH', body: { revoked_at: new Date().toISOString() },
       });
@@ -276,9 +302,10 @@ export async function handler(event) {
       try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
       if (typeof input.token !== 'string' || input.token.length < 40 || input.token.length > 128 || (input.passphrase !== undefined && (typeof input.passphrase !== 'string' || input.passphrase.length > 128))) return reply(400, { error: 'Enter a valid private link and passphrase.' });
       const tokenHash = sha256(input.token);
-      const found = await serviceDataApi(`story_shares?token_hash=eq.${tokenHash}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,passphrase_salt,passphrase_hash,locked_until,opens_used,open_limit,expires_at&limit=1`);
+      const found = await serviceDataApi(`story_shares?token_hash=eq.${tokenHash}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,passphrase_salt,passphrase_hash,locked_until,opens_used,open_limit,expires_at,invitee_email&limit=1`);
       const share = Array.isArray(found.data) ? found.data[0] : null;
       if (!found.response.ok || !share) return reply(404, { error: 'This private link has expired, been revoked, or reached its open limit.' });
+      if (share.invitee_email && !await invitedViewerAllowed(bearer(event), share)) return reply(403, { error: 'Sign in with the verified email address this private link was sent to.' });
       if (share.locked_until && new Date(share.locked_until) > new Date()) return reply(429, { error: 'Too many incorrect passphrases. Try again in five minutes.' });
       if (share.passphrase_hash) {
         const candidate = typeof input.passphrase === 'string' ? await passwordDigest(input.passphrase, share.passphrase_salt) : '';
@@ -302,7 +329,8 @@ export async function handler(event) {
       try { input = JSON.parse(event.body || '{}'); } catch { return reply(400, { error: 'Invalid request.' }); }
       const share = await validShareSession(input.sessionToken);
       if (!share) return reply(401, { error: 'This private viewing session has expired. Unlock the link again.' });
-      const storyResult = await serviceDataApi(`stories?id=eq.${share.story_id}&is_public=eq.false&select=id,owner_id,author_name,title,context,story_text,scenes,media,narration_audio,is_public&limit=1`);
+      if (!await invitedViewerAllowed(viewerBearer(event), share)) return reply(403, { error: 'Sign in with the verified invited email to view this story.' });
+      const storyResult = await serviceDataApi(`stories?id=eq.${share.story_id}&is_public=eq.false&select=id,owner_id,author_name,title,context,story_text,scenes,media,narration_audio,narration_transcript,is_public&limit=1`);
       const story = Array.isArray(storyResult.data) ? storyResult.data[0] : null;
       return story ? reply(200, { story }) : reply(404, { error: 'This private story is no longer available.' });
     }
@@ -416,6 +444,7 @@ export async function handler(event) {
       if (sharedToken) {
         const share = await validShareSession(sharedToken);
         if (!share) return reply(401, { error: 'This private viewing session has expired.' });
+        if (!await invitedViewerAllowed(viewerBearer(event), share)) return reply(403, { error: 'Sign in with the verified invited email to view this media.' });
         const asset = await serviceDataApi(`media_assets?id=eq.${encodeURIComponent(id)}&select=object_key&limit=1`);
         if (!asset.response.ok || !Array.isArray(asset.data) || !asset.data[0]) return reply(404, { error: 'Media not found.' });
         const storyResult = await serviceDataApi(`stories?id=eq.${share.story_id}&is_public=eq.false&select=media,narration_audio,scenes&limit=1`);

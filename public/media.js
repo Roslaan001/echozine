@@ -14,6 +14,10 @@ async function sessionToken() {
   return data.session.access_token;
 }
 
+async function optionalSessionToken() {
+  try { return await sessionToken(); } catch { return null; }
+}
+
 export function isMediaAssetId(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -56,18 +60,20 @@ export async function getMediaUrl(id, shareSession = null) {
     const { data } = await backend.auth.getSession();
     token = data.session?.access_token || null;
   } catch { /* Public stories need no reader session. */ }
-  const headers = shareSession ? { authorization: `Share ${shareSession}` } : (token ? { authorization: `Bearer ${token}` } : {});
+  const headers = shareSession
+    ? { authorization: `Share ${shareSession}`, ...(token ? { 'x-echozine-viewer': `Bearer ${token}` } : {}) }
+    : (token ? { authorization: `Bearer ${token}` } : {});
   const response = await fetch(`${base}/media/${encodeURIComponent(id)}`, { headers });
   if (!response.ok) throw new Error('This story media is unavailable.');
   return (await response.json()).url;
 }
 
-export async function createPrivateShare({ storyId, expiresInHours, openLimit, passphrase }) {
+export async function createPrivateShare({ storyId, expiresInHours, openLimit, passphrase, inviteeEmail }) {
   const base = requireMediaApi();
   const token = await sessionToken();
   const response = await fetch(`${base}/shares`, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ storyId, expiresInHours, openLimit, ...(passphrase ? { passphrase } : {}) }),
+    body: JSON.stringify({ storyId, expiresInHours, openLimit, ...(passphrase ? { passphrase } : {}), ...(inviteeEmail ? { inviteeEmail } : {}) }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'Could not create the private link.');
@@ -90,8 +96,9 @@ export async function listPrivateShares(storyId) {
 }
 
 export async function unlockPrivateShare(token, passphrase) {
+  const viewerToken = await optionalSessionToken();
   const response = await fetch(`${requireMediaApi()}/shares/unlock`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, passphrase }),
+    method: 'POST', headers: { 'content-type': 'application/json', ...(viewerToken ? { authorization: `Bearer ${viewerToken}` } : {}) }, body: JSON.stringify({ token, passphrase }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'Could not unlock this story.');
@@ -99,8 +106,9 @@ export async function unlockPrivateShare(token, passphrase) {
 }
 
 export async function getPrivateSharedStory(sessionToken) {
+  const viewerToken = await optionalSessionToken();
   const response = await fetch(`${requireMediaApi()}/shares/content`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionToken }),
+    method: 'POST', headers: { 'content-type': 'application/json', ...(viewerToken ? { 'x-echozine-viewer': `Bearer ${viewerToken}` } : {}) }, body: JSON.stringify({ sessionToken }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'This private story is unavailable.');
